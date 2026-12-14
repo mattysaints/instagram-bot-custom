@@ -69,7 +69,7 @@ DEFAULT_CONFIG = "accounts/rb.coach/config.yml"
 # tipicamente 30-90s; mettiamo un cap generoso. Se non si presenta entro il
 # timeout, abortiamo prima di lanciare il bot per evitare l'errore
 # "Connected devices via adb: 0. Cannot proceed".
-ADB_WAIT_TIMEOUT_S = 180
+ADB_WAIT_TIMEOUT_S = 300  # come BootTimeoutSec di deploy/start-account.ps1: stesso boot, stesso margine
 ADB_POLL_INTERVAL_S = 2
 
 
@@ -492,7 +492,9 @@ def _adb_boot_completed(serial: str) -> bool:
 
 
 def wait_for_adb_device(
-    serial: Optional[str], timeout_s: int = ADB_WAIT_TIMEOUT_S
+    serial: Optional[str],
+    timeout_s: int = ADB_WAIT_TIMEOUT_S,
+    adotta_altri: bool = True,
 ) -> Optional[str]:
     """Aspetta che un device ADB sia utilizzabile e restituisce il suo serial.
 
@@ -505,6 +507,13 @@ def wait_for_adb_device(
     prima bastava questo per abortire il lancio con l'emulatore regolarmente
     acceso. Con piu' di un device pronto NON indoviniamo: li elenchiamo e
     lasciamo scegliere, cosi' non si finisce a botteggiare sul telefono sbagliato.
+
+    adotta_altri=False spegne questo ripiego: serve quando l'AVD lo indichiamo
+    noi (--avd), perche' allora la porta e' fissata da -port e un serial
+    diverso e' per forza l'emulatore dell'altro account. Il 14/12 il lancio di
+    roberto_buonomo_ifbbpro, con 5556 ancora in boot, ha preso 5554 di
+    rb.coach al primo controllo: si e' salvato solo perche' li' girava gia'
+    il bot di rb.coach e il lucchetto l'ha fermato.
     """
     target = serial or "<any>"
     deadline = time.monotonic() + timeout_s
@@ -526,7 +535,7 @@ def wait_for_adb_device(
         elif state == "unauthorized":
             print("❌ Device 'unauthorized': autorizza il debug USB sul telefono e riprova.")
             return None
-        elif serial is not None:
+        elif serial is not None and adotta_altri:
             # Il serial del config non c'e': magari l'emulatore e' acceso su
             # un'altra porta.
             others = [s for s in _ready_serials() if s != serial]
@@ -563,7 +572,124 @@ def wait_for_adb_device(
         time.sleep(ADB_POLL_INTERVAL_S)
     print(f"❌ Timeout {timeout_s}s: ADB device '{target}' non e' pronto. "
           f"Verifica con `adb devices` e avvia l'emulatore prima di rilanciare.")
+    if serial is not None and not adotta_altri:
+        altri = [s for s in _ready_serials() if s != serial]
+        if altri:
+            print(f"   Pronti invece: {', '.join(altri)}. Non li uso: con --avd la porta e' "
+                  f"fissata, quindi sono di un altro account. Se l'AVD l'hai acceso "
+                  f"da Device Manager, spegnilo e lascia che lo avvii il bot.")
     return None
+
+
+# --- pulizia di tmpAdbCmds --------------------------------------------------
+# L'emulatore salva l'output di ogni comando adb in <avd>/tmpAdbCmds e non lo
+# cancella mai: uno ogni ~25 s per emulatore. Il 14/12 sul PC di Roberto erano
+# 390.000 file, 92 GB, con 7 GB liberi sul disco. Con il disco pieno Android non
+# riesce piu' a scrivere i propri file: e' l'ipotesi piu' probabile per il
+# settings_secure.xml corrotto che teneva 5556 in boot loop a schermo nero.
+TMP_ADB_ETA_S = 3600
+TMP_ADB_OGNI_S = 3600
+
+
+def _cartella_avd(avd: str) -> Path:
+    """Cartella dell'AVD: il nome non basta, 'rbcoach' vive in Pixel_4.avd."""
+    home = Path(os.environ.get("ANDROID_AVD_HOME")
+                or os.path.join(os.path.expanduser("~"), ".android", "avd"))
+    try:
+        for riga in (home / f"{avd}.ini").read_text(encoding="utf-8", errors="replace").splitlines():
+            if riga.startswith("path="):
+                return Path(riga[len("path="):].strip())
+    except OSError:
+        pass
+    return home / f"{avd}.avd"
+
+
+def pulisci_tmp_adb(avd: str) -> int:
+    """Cancella i file di tmpAdbCmds piu' vecchi di un'ora. Ritorna quanti."""
+    soglia = time.time() - TMP_ADB_ETA_S
+    try:
+        voci = list(os.scandir(_cartella_avd(avd) / "tmpAdbCmds"))
+    except OSError:
+        return 0
+    cancellati = 0
+    for voce in voci:
+        try:
+            if voce.is_file() and voce.stat().st_mtime < soglia:
+                os.remove(voce.path)
+                cancellati += 1
+        except OSError:
+            pass
+    return cancellati
+
+
+def _avvia_pulizia_tmp_adb(avd: str) -> None:
+    def pulisci():
+        while True:
+            n = pulisci_tmp_adb(avd)
+            if n:
+                print(f"🧹 tmpAdbCmds di '{avd}': cancellati {n} file temporanei.")
+            time.sleep(TMP_ADB_OGNI_S)
+
+    threading.Thread(target=pulisci, daemon=True).start()
+
+
+# --- ripresa automatica ----------------------------------------------------
+# Il bot esce con 2 quando l'emulatore non e' piu' utilizzabile (servizio di
+# controllo uiautomator che non riparte, Instagram che non si riapre): in quel
+# caso serve riavviare l'emulatore. Fino al 14/12 lo doveva fare qualcun altro,
+# e lanciato da PyCharm non lo faceva nessuno: il 01/12 alle 23:25 il bot di
+# roberto_buonomo_ifbbpro si e' fermato cosi' ed e' rimasto fermo due settimane.
+PAUSA_DOPO_ERRORE_S = 300
+MAX_ERRORI_RAPIDI = 3
+DURATA_ERRORE_RAPIDO_S = 600
+
+
+def _riavvia_emulatore(avd: str, serial: str, timeout_s: int) -> bool:
+    """Spegne l'emulatore di questo serial, lo riaccende e ne aspetta il boot."""
+    print(f"🔁 Riavvio l'emulatore {serial} (AVD '{avd}').")
+    try:
+        subprocess.run([_adb_exe(), "-s", serial, "emu", "kill"],
+                       capture_output=True, timeout=30)
+    except Exception:
+        pass
+    limite = time.monotonic() + 60
+    while time.monotonic() < limite and _adb_device_state(serial) != "missing":
+        time.sleep(ADB_POLL_INTERVAL_S)
+    _start_emulator(avd, serial)
+    return wait_for_adb_device(serial, timeout_s=timeout_s, adotta_altri=False) == serial
+
+
+def esegui_bot(cmd: list, env: dict, serial: Optional[str], avd: Optional[str],
+               adb_timeout_s: int) -> int:
+    """Lancia il bot e lo rilancia quando cade, finche' non finisce bene.
+
+    - uscita 0: fine regolare, si esce;
+    - uscita 2 con --avd: si riavvia l'emulatore e si riparte;
+    - altre uscite: pausa di PAUSA_DOPO_ERRORE_S e si riparte.
+    Se cade MAX_ERRORI_RAPIDI volte di fila entro pochi minuti dal lancio,
+    il problema non e' passeggero (Instagram che blocca, config rotta):
+    insistere peggiora, quindi si esce con il codice del bot e decide il
+    watchdog (o chi guarda).
+    """
+    errori_rapidi = 0
+    while True:
+        inizio = time.monotonic()
+        codice = subprocess.run(cmd, check=False, env=env).returncode
+        if codice == 0:
+            return 0
+        if time.monotonic() - inizio < DURATA_ERRORE_RAPIDO_S:
+            errori_rapidi += 1
+        else:
+            errori_rapidi = 0
+        if errori_rapidi >= MAX_ERRORI_RAPIDI:
+            print(f"❌ Il bot e' caduto {errori_rapidi} volte di fila appena partito "
+                  f"(ultimo codice {codice}): mi fermo.")
+            return codice
+        if codice == 2 and avd and serial and _riavvia_emulatore(avd, serial, adb_timeout_s):
+            print("🚀 Emulatore riavviato: rilancio il bot.")
+            continue
+        print(f"⚠️  Bot uscito con codice {codice}: riparto tra {PAUSA_DOPO_ERRORE_S // 60} minuti.")
+        time.sleep(PAUSA_DOPO_ERRORE_S)
 
 
 def _ready_serials() -> list[str]:
@@ -986,7 +1112,9 @@ def main():
         else:
             print("🔌 Nessun 'device:' in config; verifico che almeno un device ADB sia pronto...")
         resolved_serial = wait_for_adb_device(
-            device_serial, timeout_s=args.adb_wait_timeout
+            device_serial,
+            timeout_s=args.adb_wait_timeout,
+            adotta_altri=not args.avd,
         )
         if not resolved_serial:
             print("❌ Abort: device ADB non pronto entro il timeout. "
@@ -1004,6 +1132,9 @@ def main():
             # li') non troverebbe nulla.
             patch_device(config_path, resolved_serial)
             print(f"✅ Config allineata: device: {resolved_serial}")
+
+    if args.avd:
+        _avvia_pulizia_tmp_adb(args.avd)
 
     # Lancia il bot
     cmd = [sys.executable, "run.py", "--config", str(config_path)]
@@ -1036,11 +1167,11 @@ def main():
     if adb_dir:
         env["PATH"] = adb_dir + os.pathsep + env.get("PATH", "")
 
-    risultato = subprocess.run(cmd, check=False, env=env)
     # L'exit code del bot va propagato: il watchdog distingue l'uscita pulita
     # (riparte dopo 15 min) dal crash (backoff). Ignorarlo faceva passare
     # "Cannot proceed" per una giornata finita regolarmente.
-    sys.exit(risultato.returncode)
+    sys.exit(esegui_bot(cmd, env, _read_device_from_config(config_path),
+                        args.avd, args.adb_wait_timeout))
 
 
 if __name__ == "__main__":

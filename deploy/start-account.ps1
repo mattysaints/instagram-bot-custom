@@ -179,7 +179,9 @@ if (-not (Test-Path (Join-Path $RepoRoot $config))) {
 # total-sessions: -1 GramAddict poi le ripete ogni giorno da solo.
 # Fanno eccezione i config con il marcatore '# finestre-fisse' (quelli
 # alternati): li' gli orari sono decisi a tavolino e run-dynamic non li tocca.
-$runArgs = @('run-dynamic.py', '--config', $config, '--sessions', "$Sessioni")
+# --avd: il serial e' legato alla porta, e se l'emulatore muore dopo il boot
+# run-dynamic non deve ripiegare sull'emulatore dell'altro account.
+$runArgs = @('run-dynamic.py', '--config', $config, '--sessions', "$Sessioni", '--avd', $Avd)
 Write-Log "finestre da generare al lancio: $Sessioni"
 
 Write-Log ("lancio: $python " + ($runArgs -join ' '))
