@@ -45,7 +45,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'common.ps1')
-$User = "$env:USERDOMAIN\$env:USERNAME"
+# Nome dal token, non da $env:USERDOMAIN: in una sessione SSH quella variabile
+# vale 'WORKGROUP' e Register-ScheduledTask fallisce con "nessun mapping tra
+# nomi di account e SID" (14/12, installazione via install-remote-shell.ps1).
+$User = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 
 $TaskWatchdog = 'IGBot-Watchdog'
 $TaskRemote = 'IGBot-RemoteControl'
