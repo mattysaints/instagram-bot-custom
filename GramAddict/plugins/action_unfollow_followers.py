@@ -26,6 +26,7 @@ from GramAddict.core.views import (
     FollowingView,
     ProfileView,
     UniversalActions,
+    search_row_is_target,
 )
 
 logger = logging.getLogger(__name__)
@@ -276,6 +277,9 @@ class ActionUnfollowFollowers(Plugin):
         # Abbassato da 5 a 2: con 5gg e backlog di ~100 utenti si svuotava
         # la coda in 1 sessione e poi rimaneva a 0 candidati per 5 giorni.
         RECHECK_DAYS = 2
+        # "User not found": cancellato, rinominato o ci ha bloccati. Riaprirlo
+        # ogni 2 giorni costa ~25 secondi l'uno e non cambia niente.
+        RECHECK_DAYS_NOT_FOUND = 30
         eligible_statuses = {
             FollowingStatus.FOLLOWED,
             FollowingStatus.REQUESTED,
@@ -303,10 +307,11 @@ class ActionUnfollowFollowers(Plugin):
                 skipped_delay += 1
                 continue
             # Skip users we already probed recently and decided to keep
-            last_check, _ = storage.get_last_unfollow_check(username)
+            last_check, esito = storage.get_last_unfollow_check(username)
+            attesa = RECHECK_DAYS_NOT_FOUND if esito == "not_found" else RECHECK_DAYS
             if last_check is not None and (
                 datetime.now() - last_check
-            ).days < RECHECK_DAYS:
+            ).days < attesa:
                 skipped_recheck += 1
                 continue
             candidates.append((username, last_interaction or datetime.min))
@@ -396,7 +401,7 @@ class ActionUnfollowFollowers(Plugin):
                 storage.mark_unfollow_check(username, "follows_back")
                 skipped_following_back += 1
             else:
-                storage.mark_unfollow_check(username, "error")
+                storage.mark_unfollow_check(username, outcome)
                 skipped_other += 1
         logger.info(
             f"Deep-link unfollow finished: {unfollowed} unfollowed, "
@@ -693,6 +698,7 @@ class ActionUnfollowFollowers(Plugin):
                                 state reconciled, no count
             "follows_back"   -> they follow us back; for non-followers job
                                 we skip - no count
+            "not_found"      -> Instagram says "User not found" - no count
             "error"          -> UI failure / could not decide - no count
         """
         logger.info(
@@ -700,6 +706,9 @@ class ActionUnfollowFollowers(Plugin):
             extra={"color": f"{Fore.CYAN}"},
         )
         if not self._open_profile_via_deeplink(device, username):
+            if device.find(textMatches="(?i)^User not found$").exists():
+                logger.info(f"@{username}: user not found on Instagram.")
+                return "not_found"
             return "error"
 
         state = self._profile_state(device)
@@ -725,8 +734,32 @@ class ActionUnfollowFollowers(Plugin):
             return "not_in_list"
 
         # state == "following" -> proceed
-        if unfollow_restriction == UnfollowRestriction.FOLLOWED_BY_SCRIPT_NON_FOLLOWERS:
+        # Richiesta mai accettata da un profilo privato: la sua lista "Following"
+        # non si puo' aprire, quindi il controllo qui sotto falliva sempre e il
+        # profilo veniva saltato a ogni giro (15/12: 8 su 46 in una sessione).
+        # Non lo stiamo seguendo: si ritira la richiesta e basta.
+        in_attesa = device.find(
+            classNameMatches=ClassName.BUTTON_OR_TEXTVIEW_REGEX,
+            clickable=True,
+            textMatches="^Requested$",
+        ).exists()
+        if in_attesa:
+            logger.info(
+                f"@{username}: private, follow request never accepted. Withdrawing it.",
+                extra={"color": f"{Fore.CYAN}"},
+            )
+        elif unfollow_restriction == UnfollowRestriction.FOLLOWED_BY_SCRIPT_NON_FOLLOWERS:
             follows_me = self._profile_follows_me(device, my_username)
+            # Se la lista non si apre al primo colpo si preme "indietro" e si
+            # riprova: puo' riportare sul profilo aperto PRIMA, e allora sia la
+            # lista letta sia il pulsante "Following" sono di un'altra persona.
+            if follows_me is not None:
+                a_schermo = ProfileView(device).getUsername()
+                if a_schermo and not search_row_is_target(a_schermo, username):
+                    logger.warning(
+                        f"Skip @{username}: the profile on screen is @{a_schermo}."
+                    )
+                    return "error"
             if follows_me is True:
                 logger.info(
                     f"Skip @{username}: they follow you back "
@@ -831,6 +864,16 @@ class ActionUnfollowFollowers(Plugin):
             if confirm_unfollow_button.exists(Timeout.SHORT):
                 break
         if not confirm_unfollow_button or not confirm_unfollow_button.exists():
+            # Ritirando una richiesta puo' comparire una finestra di conferma al
+            # posto del foglio.
+            conferma = device.find(
+                classNameMatches=ClassName.BUTTON_OR_TEXTVIEW_REGEX,
+                clickable=True,
+                textMatches="^Unfollow$",
+            )
+            if conferma.exists():
+                conferma.click()
+                random_sleep(0, 1, modulable=False)
             # Niente foglio di conferma: puo' voler dire che il segui e' gia'
             # stato tolto dal tap precedente. Va verificato PRIMA di dichiarare
             # fallimento, altrimenti si buttano via unfollow riusciti.
