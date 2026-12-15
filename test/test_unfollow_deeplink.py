@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from GramAddict.core import views
 from GramAddict.core.storage import FollowingStatus
 from GramAddict.plugins import action_unfollow_followers as mod
 from GramAddict.plugins.action_unfollow_followers import (
@@ -49,6 +50,8 @@ def plugin(monkeypatch):
     p.session_state = SimpleNamespace(id="s")
     p.aperto = "anna"
     monkeypatch.setattr(p, "_open_profile_via_deeplink", lambda d, u: True)
+    # globale di views.py, che il bot imposta all'avvio in load_config
+    monkeypatch.setattr(views, "ResourceID", p.ResourceID, raising=False)
     monkeypatch.setattr(mod.ProfileView, "getUsername", lambda self: p.aperto)
     monkeypatch.setattr(mod, "random_sleep", lambda *a, **k: None)
     monkeypatch.setattr(mod, "save_crash", lambda d: None)
