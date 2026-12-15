@@ -10,7 +10,8 @@ anti-spam thresholds.
 This module provides a tiny JSON-backed counter, scoped per local calendar day
 (Europe/local-time of the host machine), that is loaded at session start to
 *clip* the current session's per-action limits to whatever budget is left for
-the day, and updated at session end with the deltas actually performed.
+the day, and updated before every new action (``SessionState.salva_budget``)
+with the deltas actually performed.
 
 File layout (per account):
 
@@ -169,8 +170,9 @@ class DailyBudget:
         unfollowed: int = 0,
         commented: int = 0,
         pm: int = 0,
+        fine_sessione: bool = True,
     ) -> None:
-        """Bulk-increment from a finished session. Single atomic write."""
+        """Bulk-increment, during or at the end of a session. Single atomic write."""
         if self.state.get("date") != _today_str():
             self.state = _empty_state()
         self.state["follows"] = self.used("follows") + max(0, int(followed))
@@ -178,7 +180,8 @@ class DailyBudget:
         self.state["unfollows"] = self.used("unfollows") + max(0, int(unfollowed))
         self.state["comments"] = self.used("comments") + max(0, int(commented))
         self.state["pms"] = self.used("pms") + max(0, int(pm))
-        self.state["sessions_today"] = int(self.state.get("sessions_today", 0)) + 1
+        if fine_sessione:
+            self.state["sessions_today"] = int(self.state.get("sessions_today", 0)) + 1
         self._save()
 
     # ---------------------------------------------------------------- Misc

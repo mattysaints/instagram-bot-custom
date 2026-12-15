@@ -57,6 +57,8 @@ class SessionState:
         self.totalCrashes = 0
         self.startTime = datetime.now()
         self.finishTime = None
+        self._budget = None
+        self._budget_salvato = {}
 
     def add_interaction(self, source, succeed, followed, scraped):
         if self.totalInteractions.get(source) is None:
@@ -131,6 +133,7 @@ class SessionState:
         """
         if daily_budget is None:
             return
+        self._budget = daily_budget
 
         caps = {
             "follows": _safe_int(getattr(self.args, "daily_follows_cap", 0)),
@@ -169,8 +172,32 @@ class SessionState:
                 f"session_limit {session_lim} -> {new_lim}  [{mark}]"
             )
 
+    def salva_budget(self, fine_sessione=False) -> None:
+        """Scrive in daily_budget.json le azioni fatte dall'ultimo salvataggio.
+
+        Prima si scriveva solo a fine sessione: se il processo moriva a meta',
+        quelle azioni non risultavano e il riavvio automatico ripartiva con il
+        tetto giornaliero quasi intero.
+        """
+        if self._budget is None:
+            return
+        totali = {
+            "followed": sum(self.totalFollowed.values()),
+            "liked": self.totalLikes,
+            "unfollowed": self.totalUnfollowed,
+            "commented": self.totalComments,
+            "pm": self.totalPm,
+        }
+        nuove = {k: v - self._budget_salvato.get(k, 0) for k, v in totali.items()}
+        if fine_sessione or any(nuove.values()):
+            self._budget.add_session_totals(**nuove, fine_sessione=fine_sessione)
+            self._budget_salvato = totali
+
     def check_limit(self, limit_type=None, output=False):
         """Returns True if limit reached - else False"""
+        # Si passa di qui prima di ogni nuova azione: e' il punto unico in cui
+        # quelle gia' fatte si possono mettere al sicuro.
+        self.salva_budget()
         limit_type = SessionState.Limit.ALL if limit_type is None else limit_type
         # check limits
         total_likes = self.totalLikes >= int(self.args.current_likes_limit)

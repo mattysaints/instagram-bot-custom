@@ -593,14 +593,7 @@ def start_bot(**kwargs):
         # Persist daily budget delta so the next session/restart sees today's
         # accumulated actions and clips its limits accordingly.
         try:
-            session_followed = sum(session_state.totalFollowed.values())
-            daily_budget.add_session_totals(
-                followed=session_followed,
-                liked=session_state.totalLikes,
-                unfollowed=session_state.totalUnfollowed,
-                commented=session_state.totalComments,
-                pm=session_state.totalPm,
-            )
+            session_state.salva_budget(fine_sessione=True)
             logger.info(
                 "[daily-budget] Updated daily totals: "
                 f"follows {budget_before['follows']}->{daily_budget.used('follows')}, "
