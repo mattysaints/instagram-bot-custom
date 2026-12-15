@@ -569,6 +569,23 @@ def restart_atx_agent(device):
     _wait_for_atx_agent_ready(device)
 
 
+def assicura_atx_agent(device) -> bool:
+    """Riavvia atx-agent solo se non risponde. False se non si riprende.
+
+    Riavviarlo prima di ogni sessione, anche sano, era esso stesso una causa
+    di "Uiautomator started failed".
+    """
+    for tentativo in range(3):
+        try:
+            _ = device.deviceV2.info
+            return True
+        except Exception as e:
+            logger.warning(f"atx-agent is not responding: {e}")
+        if tentativo < 2:
+            restart_atx_agent(device)
+    return False
+
+
 def _wait_for_atx_agent_ready(device, max_wait_s: int = 30):
     """Poll atx-agent / uiautomator2 until it answers, or give up gracefully."""
     deadline = time.time() + max_wait_s
