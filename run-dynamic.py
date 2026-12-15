@@ -1013,6 +1013,13 @@ def main():
              "(loop giornaliero con total-sessions: -1). Attivo da solo se il config ha total-sessions: -1.",
     )
     ap.add_argument(
+        "--orari-del-config",
+        action="store_true",
+        help="Non toccare le working-hours: decide il config, e se non ne ha "
+             "GramAddict lavora tutto il giorno (config-unfollow, con repeat). "
+             "Serve a lanciarli da qui per avere il riavvio automatico.",
+    )
+    ap.add_argument(
         "--ignora-budget",
         action="store_true",
         help="Parte anche se il budget like della giornata e' gia' esaurito. "
@@ -1047,7 +1054,7 @@ def main():
     # questo ritmo. Prima era fisso a 4 e non teneva conto ne' della durata ne'
     # del gap ne' dell'ampiezza della fascia: allungando la fascia fino a
     # mezzanotte, le ore in piu' sarebbero rimaste vuote.
-    if args.sessions <= 0:
+    if args.sessions <= 0 and not args.orari_del_config:
         args.sessions = sessioni_che_entrano(args.duration_min, args.gap_h)
         print(
             f"ℹ️  Sessioni calcolate dinamicamente: {args.sessions} da "
@@ -1061,7 +1068,9 @@ def main():
         print(f"❌ Config non trovata: {config_path}", file=sys.stderr)
         sys.exit(1)
 
-    if args.fixed_hours or _finestre_fisse_richieste(config_path):
+    if args.orari_del_config:
+        print("ℹ️  Working-hours lasciate al config (--orari-del-config).")
+    elif args.fixed_hours or _finestre_fisse_richieste(config_path):
         # Finestre FISSE: il config ha le sue working-hours giornaliere (es.
         # 08-22) e total-sessions: -1, e GramAddict cicla da solo giorno dopo
         # giorno (di notte dorme fino alla prima finestra del mattino). Qui

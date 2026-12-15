@@ -118,3 +118,26 @@ def test_pulizia_tmp_adb_cancella_solo_i_file_vecchi(tmp_path, monkeypatch):
 def test_pulizia_tmp_adb_avd_sconosciuto_non_fa_niente(tmp_path, monkeypatch):
     monkeypatch.setenv("ANDROID_AVD_HOME", str(tmp_path))
     assert rd.pulisci_tmp_adb("inesistente") == 0
+
+
+def test_unfollow_passa_dal_riavvio_senza_toccare_gli_orari(tmp_path, monkeypatch):
+    # 15/12: l'unfollow partiva da run.py diretto, quindi se cadeva restava
+    # fermo. Passando da run-dynamic con --orari-del-config prende il riavvio
+    # automatico, e il config (senza working-hours: lavora tutto il giorno,
+    # due sessioni distanziate da repeat) non viene riscritto.
+    config = tmp_path / "config-unfollow.yml"
+    testo = "username: rb.coach\ndevice: emulator-5554\nrepeat: 240-360\ntotal-sessions: 2\n"
+    config.write_text(testo, encoding="utf-8")
+    lanci = []
+    monkeypatch.setattr(rd, "prendi_device", lambda *a, **k: None)
+    monkeypatch.setattr(rd, "_adb_device_state", lambda serial: "device")
+    monkeypatch.setattr(rd, "wait_for_adb_device", lambda serial, **k: serial)
+    monkeypatch.setattr(rd, "_avvia_pulizia_tmp_adb", lambda avd: None)
+    monkeypatch.setattr(rd, "esegui_bot", lambda cmd, env, serial, avd, t: lanci.append((cmd[-1], serial, avd)) or 0)
+    monkeypatch.setattr(sys, "argv", ["run-dynamic.py", "--config", str(config),
+                                      "--orari-del-config", "--avd", "rbcoach"])
+    with pytest.raises(SystemExit) as uscita:
+        rd.main()
+    assert uscita.value.code == 0
+    assert lanci == [(str(config), "emulator-5554", "rbcoach")]
+    assert config.read_text(encoding="utf-8") == testo
