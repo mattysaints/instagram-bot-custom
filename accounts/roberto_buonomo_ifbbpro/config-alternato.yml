@@ -226,9 +226,14 @@ can-reinteract-after: 168
 # podismo e powerlifting, non il bodybuilding), protan (saloni di
 # abbronzatura). peakweek e posingpractice restano come secondari: sono
 # internazionali ma e' il lessico che usano anche gli atleti italiani.
-hashtag-likers-recent: [bodybuildingitalia, culturismoitaliano, ifbbitalia, culturafisica, garebodybuilding, bbfitalia, classicphysiqueitalia, naturalbodybuildingitalia, dietabodybuilding, peakweek, posingpractice, alimentazionesportiva, ipertrofia, massamuscolare]
+# SPENTI il 15/12/2026: da ottobre, hashtag e luoghi insieme, 180 tentativi
+# falliti su 180 sui due profili. Aperti a mano da rb.coach, #fitness,
+# #fitnessitalia e #culturismoitaliano mostrano "No Posts Yet". Causa non
+# accertata (versione dell'app o profilo): prima di riaccenderli, controllare
+# sull'emulatore che la griglia si riempia.
+# hashtag-likers-recent: [bodybuildingitalia, culturismoitaliano, ifbbitalia, culturafisica, garebodybuilding, bbfitalia, classicphysiqueitalia, naturalbodybuildingitalia, dietabodybuilding, peakweek, posingpractice, alimentazionesportiva, ipertrofia, massamuscolare]
 
-hashtag-likers-top: [bodybuildingitalia, culturismoitaliano, ifbbitalia, classicphysiqueitalia, peakweek]
+# hashtag-likers-top: [bodybuildingitalia, culturismoitaliano, ifbbitalia, classicphysiqueitalia, peakweek]
 
 ## Watching content
 watch-video-time: 8-25

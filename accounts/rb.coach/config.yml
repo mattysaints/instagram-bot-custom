@@ -184,9 +184,14 @@ can-reinteract-after: 168
 #   motivazionefitness (gruppi di scambio like), preparatoreatletico (altri
 #   sport), bodybuildingmilano (bacino del personale), palestraitalia (e' il
 #   vecchio nome del Palmeiras: tifosi brasiliani).
-hashtag-likers-recent: [trasformazionefisica, ricomposizionecorporea, personaltrainermilano, palestramilano, fitnessmilano, milanofitness, gymmilano, salapesi, ghisa, muscoli, allenamentofemminile, fitnessfemminile, dietaflessibile, nutrizionesportiva, allenamentofunzionale, fitnessitalia]
+# SPENTI il 15/12/2026: da ottobre, hashtag e luoghi insieme, 180 tentativi
+# falliti su 180 sui due profili. Aperti a mano da rb.coach, #fitness,
+# #fitnessitalia e #culturismoitaliano mostrano "No Posts Yet". Causa non
+# accertata (versione dell'app o profilo): prima di riaccenderli, controllare
+# sull'emulatore che la griglia si riempia.
+# hashtag-likers-recent: [trasformazionefisica, ricomposizionecorporea, personaltrainermilano, palestramilano, fitnessmilano, milanofitness, gymmilano, salapesi, ghisa, muscoli, allenamentofemminile, fitnessfemminile, dietaflessibile, nutrizionesportiva, allenamentofunzionale, fitnessitalia]
 
-hashtag-likers-top: [trasformazionefisica, ricomposizionecorporea, personaltrainermilano, fitnessitalia, dietaflessibile]
+# hashtag-likers-top: [trasformazionefisica, ricomposizionecorporea, personaltrainermilano, fitnessitalia, dietaflessibile]
 
 # Luoghi: pesca chi ha messo like a post GEOLOCALIZZATI a Milano. E' l'unica
 # leva che garantisce davvero la prossimita' fisica: un hashtag come
@@ -197,7 +202,7 @@ hashtag-likers-top: [trasformazionefisica, ricomposizionecorporea, personaltrain
 # una sua anagrafica. "Milano, Italy" e' sicuro; per aggiungere palestre o
 # quartieri specifici cercali prima nella tab Luoghi dell'app e copia il nome
 # esatto, altrimenti il job spreca ~30s a tentativo.
-place-likers-recent: [Milano Italy]
+# place-likers-recent: [Milano Italy]
 
 ## Watching content (umanizza il comportamento)
 watch-video-time: 8-25
