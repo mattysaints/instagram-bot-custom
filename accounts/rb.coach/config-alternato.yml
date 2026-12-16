@@ -73,7 +73,7 @@ shuffle-jobs: false                        # ordine fisso: blogger-followers, po
 truncate-sources: 8-10                     # sorgenti per sessione
 scroll-skip-start: 30-100
 resume-from-last-position: true            # riprende da dove si era fermato su ogni sorgente
-resume-anchor-search-limit: 12
+resume-anchor-search-limit: 5              # era 12: ogni scorrimento costa ~20 s e circa 8 ritrovamenti su 10 arrivano entro i primi 5
 resume-cooldown-days: 5
 hot-zone-screens: 2                        # reagisci presto alle schermate senza utenti freschi
 hot-zone-jump-flings: 6
