@@ -569,6 +569,43 @@ def restart_atx_agent(device):
     _wait_for_atx_agent_ready(device)
 
 
+# Oltre questa memoria privata l'emulatore va riacceso. Il 16/12 quello di
+# Roberto, acceso da 38 ore, occupava 5,2 GB per 2 GB di RAM Android: il PC
+# (14 GB) era a 19,5 GB impegnati su 21,7 e l'emulatore, finito quasi tutto su
+# disco, impiegava fino a 80 s per un controllo e falliva gli avvii. Appena
+# riacceso sta fra 2,7 e 3,4 GB: sotto i 4 si riaccenderebbe a ogni pausa.
+LIMITE_MEMORIA_EMULATORE_MB = 4000
+# Un emulatore riacceso da poco non si riaccende di nuovo, qualunque cosa dica
+# la misura: senza, un valore storto farebbe uscire il bot a ogni avvio.
+ETA_MINIMA_EMULATORE_MIN = 120
+PAUSA_PER_RIACCENDERE_S = 20 * 60
+
+
+def emulatore_da_rinfrescare(serial) -> bool:
+    """True se l'emulatore di questo serial e' gonfio di memoria da tempo e
+    conviene riaccenderlo. Il processo si trova dalla
+    porta della console (5556 per emulator-5556), perche' la riga di comando
+    cambia a seconda di chi lo ha acceso. Se non si riesce a misurare: False."""
+    m = re.fullmatch(r"emulator-(\d+)", serial or "")
+    if os.name != "nt" or not m:
+        return False
+    comando = (
+        f"$c=Get-NetTCPConnection -LocalPort {m.group(1)} -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1; "
+        "if ($c) { $p=Get-Process -Id $c.OwningProcess; "
+        "'{0} {1}' -f [int]($p.PrivateMemorySize64/1MB), [int]((Get-Date)-$p.StartTime).TotalMinutes }"
+    )
+    try:
+        uscita = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", comando],
+            capture_output=True, text=True, timeout=30,
+        ).stdout.split()
+        memoria_mb, eta_min = int(uscita[0]), int(uscita[1])
+    except Exception:
+        return False
+    logger.debug(f"Emulatore {serial}: {memoria_mb} MB di memoria, acceso da {eta_min} min.")
+    return memoria_mb > LIMITE_MEMORIA_EMULATORE_MB and eta_min >= ETA_MINIMA_EMULATORE_MIN
+
+
 def assicura_atx_agent(device) -> bool:
     """Riavvia atx-agent solo se non risponde. False se non si riprende.
 
@@ -1012,6 +1049,14 @@ def wait_for_next_session(time_left, session_state, sessions, device):
         f"Time left: {hours:02d}:{minutes:02d}:{seconds:02d}.",
         extra={"color": f"{Fore.GREEN}"},
     )
+    # All'inizio della pausa e non prima della sessione: appena riacceso
+    # Android resta intasato per piu' di 7 minuti.
+    if time_left.total_seconds() >= PAUSA_PER_RIACCENDERE_S and emulatore_da_rinfrescare(device.device_id):
+        logger.warning(
+            "L'emulatore occupa troppa memoria e rallenta tutto il PC: esco, "
+            "cosi' run-dynamic lo riaccende durante la pausa."
+        )
+        sys.exit(2)
     try:
         sleep(time_left.total_seconds())
     except KeyboardInterrupt:
