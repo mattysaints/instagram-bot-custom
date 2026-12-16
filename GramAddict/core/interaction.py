@@ -916,6 +916,24 @@ def _bottone_follow_dal_dump(device: DeviceFacade):
     return None, None
 
 
+def _cerca_follow_risalendo(device: DeviceFacade, universal_actions, risalite: int = 2):
+    """Come _bottone_follow_dal_dump, ma se il bottone non c'e' risale verso
+    l'intestazione del profilo e riguarda. Dopo il like il ritorno al
+    profilo rifa' al contrario un solo swipe: se per arrivare alla griglia
+    ne erano serviti di piu' (bio lunga espansa con "... more") il profilo
+    resta a meta' e il bottone e' fuori schermo. Il 15-16/12 Roberto ha
+    perso cosi' 4 follow contro 5 fatti."""
+    nodo, stato = _bottone_follow_dal_dump(device)
+    for _ in range(risalite):
+        if stato is not None:
+            break
+        logger.info("Bottone Follow fuori schermo: risalgo verso l'intestazione del profilo.")
+        universal_actions._swipe_points(direction=Direction.UP, delta_y=700)
+        sleep(1.5)
+        nodo, stato = _bottone_follow_dal_dump(device)
+    return nodo, stato
+
+
 def _bounds_o_dump(device: DeviceFacade, resource_id: str):
     """Bounds di un elemento, senza far esplodere niente se non c'e':
     prima il selettore, poi l'albero completo, infine None."""
@@ -1503,7 +1521,7 @@ def _follow(device, username, follow_percentage, args, session_state, swipe_amou
             # query nega un elemento che a schermo c'e'. (rb.coach, 23/08:
             # due volte in una giornata, ogni volta con uno zip di crash
             # salvato per un bottone.)
-            nodo, stato = _bottone_follow_dal_dump(device)
+            nodo, stato = _cerca_follow_risalendo(device, universal_actions)
             if stato in ("following", "followback"):
                 logger.info(
                     f"@{username}: {'ti segue gia' if stato == 'followback' else 'lo segui gia'}, "
