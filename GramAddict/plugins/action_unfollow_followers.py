@@ -13,6 +13,7 @@ from GramAddict.core.plugin_loader import Plugin
 from GramAddict.core.resources import ClassName
 from GramAddict.core.resources import ResourceID as resources
 from GramAddict.core.scroll_end_detector import ScrollEndDetector
+from GramAddict.core.session_state import SessionState
 from GramAddict.core.storage import FollowingStatus
 from GramAddict.core.utils import (
     get_value,
@@ -370,6 +371,13 @@ class ActionUnfollowFollowers(Plugin):
         skipped_other = 0
         for username in candidates:
             if unfollowed >= count:
+                break
+            # La finestra serale e' l'ultima prima di mezzanotte: sforare
+            # vorrebbe dire lavorare di notte o insieme all'altro profilo.
+            if not SessionState.inside_working_hours(
+                self.args.working_hours, self.args.time_delta_session
+            )[0]:
+                logger.info("Working hours are over: stop unfollowing.")
                 break
             if self.session_state.check_limit(
                 limit_type=self.session_state.Limit.UNFOLLOWS, output=True

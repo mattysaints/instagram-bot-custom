@@ -198,6 +198,33 @@ def _max_time_delta_sec(time_delta) -> int:
     return abs(minuti) * 60 + 59
 
 
+# Chiavi che decidono QUANDO si lavora: nella finestra serale restano quelle
+# della config principale. La config di unfollow ha repeat 240-360 e
+# total-sessions 2, pensati per lanciarla a mano: qui farebbero cadere la
+# sessione successiva di notte.
+CHIAVI_ORARI = (
+    "working_hours", "time_delta", "time_delta_session", "repeat", "total_sessions",
+)
+
+
+def _args_unfollow(configs):
+    """Args e job della config indicata da unfollow-config, per la finestra
+    serale di solo unfollow. Gli orari restano quelli della config principale."""
+    percorso = configs.args.unfollow_config
+    args, _ = configs.parser.parse_known_args(args=["--config", percorso])
+    for chiave in CHIAVI_ORARI:
+        # time_delta_session non c'e' ancora: la calcola set_time_delta a
+        # ogni giro, e il ciclo la ricopia prima di ogni sessione serale.
+        setattr(args, chiave, getattr(configs.args, chiave, None))
+    with open(percorso, encoding="utf-8") as f:
+        chiavi = [riga.split(":")[0].strip() for riga in f]
+    job = [
+        k for k in chiavi
+        if k in configs.actions and getattr(args, k.replace("-", "_"), None) is not None
+    ]
+    return args, job
+
+
 def start_bot(**kwargs):
     # Logging initialization
     logger = logging.getLogger(__name__)
@@ -270,13 +297,34 @@ def start_bot(**kwargs):
     setup_falliti = 0
     MAX_SETUP_FALLITI = 5
 
+    # Finestra serale di solo unfollow (unfollow-hours + unfollow-config): si
+    # aggiunge alle working-hours, cosi' il bot la aspetta come le altre, e
+    # quando ci si e' dentro la sessione gira con job e limiti dell'altra config.
+    args_principali, job_principali = configs.args, list(configs.enabled)
+    finestre_unfollow = list(getattr(configs.args, "unfollow_hours", None) or [])
+    if finestre_unfollow and getattr(configs.args, "unfollow_config", None):
+        configs.args.working_hours = list(configs.args.working_hours) + finestre_unfollow
+        args_unfollow, job_unfollow = _args_unfollow(configs)
+    else:
+        finestre_unfollow = []
+
     while True:
+        configs.args, configs.enabled = args_principali, list(job_principali)
         set_time_delta(configs.args)
         inside_working_hours, time_left = SessionState.inside_working_hours(
             configs.args.working_hours, configs.args.time_delta_session
         )
         if not inside_working_hours:
             wait_for_next_session(time_left, session_state, sessions, device)
+        if finestre_unfollow and SessionState.seconds_to_window_end(
+            finestre_unfollow, args_principali.time_delta_session
+        ) is not None:
+            args_unfollow.time_delta_session = args_principali.time_delta_session
+            configs.args, configs.enabled = args_unfollow, list(job_unfollow)
+            logger.info(
+                "Finestra serale: sessione di solo unfollow con "
+                f"{args_principali.unfollow_config}."
+            )
         pre_post_script(path=configs.args.pre_script)
         if configs.args.restart_atx_agent and not assicura_atx_agent(device):
             logger.error(

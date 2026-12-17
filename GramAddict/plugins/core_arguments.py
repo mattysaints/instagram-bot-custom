@@ -553,6 +553,20 @@ class CoreArguments(Plugin):
                 "action": "store_true",
             },
             {
+                "arg": "--unfollow-hours",
+                "nargs": "+",
+                "help": "extra windows, added to working-hours, where the session only runs the jobs of --unfollow-config",
+                "metavar": "21.56-22.51",
+                "default": None,
+            },
+            {
+                "arg": "--unfollow-config",
+                "nargs": None,
+                "help": "config file whose jobs and limits are used in the --unfollow-hours windows (working-hours, repeat and total-sessions stay those of the main config)",
+                "metavar": "accounts/name/config-unfollow.yml",
+                "default": None,
+            },
+            {
                 "arg": "--working-hours",
                 "nargs": "+",
                 "help": "specify working hours",

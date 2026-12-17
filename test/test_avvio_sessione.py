@@ -54,3 +54,84 @@ def test_instagram_che_non_si_apre_esce_con_2(avvio):
     with pytest.raises(SystemExit) as uscita:
         avvio.start_bot(config="x")
     assert uscita.value.code == 2
+
+
+def _sessione_vista(avvio):
+    """La prima SessionState creata ferma il ciclo e ricorda cosa ha visto."""
+    visto = {}
+
+    def sessione(configs):
+        visto.update(args=configs.args, job=list(configs.enabled))
+        raise Riprovato
+
+    avvio.SessionState.side_effect = sessione
+    return visto
+
+
+@pytest.fixture
+def serale(avvio, monkeypatch):
+    principali = avvio.Config.return_value.args
+    principali.working_hours = ["08.06-09.23"]
+    principali.unfollow_hours = ["21.56-22.51"]
+    principali.unfollow_config = "accounts/x/config-unfollow.yml"
+    args_unfollow = MagicMock()
+    monkeypatch.setattr(
+        bot_flow, "_args_unfollow",
+        MagicMock(return_value=(args_unfollow, ["unfollow-non-followers"])),
+    )
+    return principali, args_unfollow
+
+
+def test_finestra_serale_lavora_con_la_config_di_unfollow(avvio, serale):
+    principali, args_unfollow = serale
+    avvio.SessionState.seconds_to_window_end.return_value = 600
+    visto = _sessione_vista(avvio)
+    with pytest.raises(Riprovato):
+        avvio.start_bot(config="x")
+    assert visto == {"args": args_unfollow, "job": ["unfollow-non-followers"]}
+    # la finestra serale si aggiunge alle altre, cosi' il bot la aspetta
+    assert principali.working_hours == ["08.06-09.23", "21.56-22.51"]
+
+
+def test_le_altre_finestre_restano_quelle_di_sempre(avvio, serale):
+    principali, _ = serale
+    avvio.SessionState.seconds_to_window_end.return_value = None
+    visto = _sessione_vista(avvio)
+    with pytest.raises(Riprovato):
+        avvio.start_bot(config="x")
+    assert visto == {"args": principali, "job": ["blogger"]}
+
+
+def test_args_unfollow_prende_job_e_limiti_ma_non_gli_orari(tmp_path):
+    import configargparse
+    from types import SimpleNamespace
+
+    parser = configargparse.ArgumentParser()
+    parser.add_argument("--config", is_config_file=True)
+    for arg in ("--unfollow-non-followers", "--blogger", "--repeat",
+                "--total-sessions", "--time-delta", "--unfollow-delay"):
+        parser.add_argument(arg)
+    parser.add_argument("--working-hours", nargs="+")
+    config = tmp_path / "config-unfollow.yml"
+    config.write_text(
+        "unfollow-non-followers: 20-26\nunfollow-delay: 2\n"
+        "repeat: 240-360\ntotal-sessions: 2\n",
+        encoding="utf-8",
+    )
+    principali = SimpleNamespace(
+        unfollow_config=str(config), working_hours=["08.06-09.23", "21.56-22.51"],
+        time_delta="0-0", repeat="1-5", total_sessions="-1",
+    )
+    configs = SimpleNamespace(
+        args=principali, parser=parser,
+        actions={"unfollow-non-followers": 1, "blogger": 1},
+    )
+    args, job = bot_flow._args_unfollow(configs)
+    assert job == ["unfollow-non-followers"]
+    assert (args.unfollow_non_followers, args.unfollow_delay) == ("20-26", "2")
+    # gli orari restano quelli della config principale: con repeat 240-360
+    # la sessione successiva cadrebbe di notte
+    assert (args.repeat, args.total_sessions) == ("1-5", "-1")
+    assert args.working_hours is principali.working_hours
+    # al caricamento set_time_delta non e' ancora passato: niente crash
+    assert args.time_delta_session is None

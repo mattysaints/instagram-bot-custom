@@ -392,10 +392,15 @@ ai-sticker-prompt-hint: "Chi risponde e' Roberto Buonomo, atleta IFBB PRO italia
 # Quando lavora uno, l'altro aspetta: con tutti e due gli emulatori attivi il
 # mini PC a 4 core rallenta e Instagram a volte si blocca all'apertura.
 # Se il bot parte fuori dalle sue finestre resta in attesa della prossima,
-# al massimo 109 minuti di giorno. Cambiando un orario qui va controllato
+# al massimo 89 minuti di giorno. Cambiando un orario qui va controllato
 # anche l'altro config (test/test_orari_sfalsati.py verifica che non si
 # accavallino).
-working-hours: [09.41-11.05, 12.50-14.16, 16.02-17.23, 19.09-20.36, 22.21-23.46]   # fascia 08:00-23:59
+working-hours: [09.29-10.46, 12.15-13.32, 15.01-16.18, 17.47-19.04, 20.33-21.50]   # fascia 08:00-23:59
+# Sera: una finestra in piu' di solo unfollow, con job e limiti di
+# config-unfollow.yml (chi e' stato seguito dal bot da almeno 2 giorni e non
+# ha ricambiato). Orari, repeat e total-sessions restano quelli di qui.
+unfollow-hours: [22.57-23.52]
+unfollow-config: accounts/roberto_buonomo_ifbbpro/config-unfollow.yml
 time-delta: 0-0                             # ZERO di proposito: uno slittamento farebbe accavallare i due account
 repeat: 1-5                                 # OBBLIGATORIO per avere piu' di una sessione: senza, GramAddict esce dopo la prima. Pausa minima, poi il bot aspetta la finestra successiva
 total-sessions: -1                          # loop senza fine (rispetta le working-hours)

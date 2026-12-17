@@ -120,3 +120,26 @@ def test_utente_inesistente_si_ricontrolla_dopo_un_mese(plugin, esito, giorni, c
         get_last_unfollow_check=lambda u: (quando, esito),
     )
     assert plugin._build_unfollow_candidates(storage, None, 5) == (["anna"] if candidato else [])
+
+
+def test_a_fine_finestra_smette_di_togliere(plugin, monkeypatch):
+    # La finestra serale e' l'ultima prima di mezzanotte: l'unfollow non deve
+    # sforare nella notte ne' accavallarsi con l'altro profilo.
+    plugin.args = SimpleNamespace(
+        unfollow_delay="2", working_hours=["21.56-22.51"], time_delta_session=0
+    )
+    plugin.session_state = SimpleNamespace(
+        id="s", check_limit=lambda **k: False, Limit=SimpleNamespace(UNFOLLOWS=1)
+    )
+    monkeypatch.setattr(plugin, "_build_unfollow_candidates", lambda *a: ["anna", "bob"])
+    aperti = []
+    monkeypatch.setattr(plugin, "_open_and_unfollow_one", lambda d, u, *a: aperti.append(u))
+    monkeypatch.setattr(
+        mod.SessionState, "inside_working_hours",
+        staticmethod(lambda wh, delta: (False, timedelta(hours=9))),
+    )
+    fatti = plugin.unfollow_via_search(
+        None, 5, lambda: None, None, UnfollowRestriction.FOLLOWED_BY_SCRIPT_NON_FOLLOWERS,
+        "me", "unfollow-non-followers",
+    )
+    assert (fatti, aperti) == (0, [])
