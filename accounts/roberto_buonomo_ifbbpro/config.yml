@@ -150,7 +150,12 @@ action-throttle-pm-min: 999999             # DM OFF
 # (visibilita' trasversale) e marcobianchioff (chef-divulgatore, cucina/
 # macros). Nella lista originale erano @marco_montemagno e @marco_bianchi:
 # handle corretti su riscontro instagram.com.
-blogger: [cbum, ramondinopro, urs_kalecinski, wesleyvissers, terrence_ruffin, dereklunsford_, nick_walker39, hunterlabrada, flex_lewis, jaycutler, hanyrambod, hypertrophycoach, jeffnippard, thefashionjogger, danny_lazzarin, cottoaldente, ilmasseo, deborahfashionsport, larosa_sw, traininpink, umbertomiletto_workout, selenegenisella, silvia.fascians, lisalborghetti, luca.tarantino03, serefitfun, scarxlus_, _andrew.ace, madcarolina93, lorenzobianca01, calisteriklugli, chiara.savage_, giulio.sicari, __pietromonti__, claires.cj, simonetinifit, _martina_bragagnolo_, danielacastells, jaco_tassinari, marcomontemagno, marcobianchioff]
+# 17/12: tolti 13 profili che Roberto seguiva gia' prima del bot (il filtro
+# li salta sempre: zero commenti) e 3 handle sbagliati o introvabili
+# (ramondinopro, urs_kalecinski, terrence_ruffin). Al loro posto 16 atleti e
+# coach italiani presi dallo storico del bot: pubblici, non seguiti, non
+# pagine di marchio. Commenti aperti e post recenti non ancora verificati.
+blogger: [jeffnippard, cottoaldente, ilmasseo, larosa_sw, traininpink, umbertomiletto_workout, selenegenisella, silvia.fascians, lisalborghetti, luca.tarantino03, serefitfun, scarxlus_, _andrew.ace, lorenzobianca01, calisteriklugli, chiara.savage_, giulio.sicari, __pietromonti__, claires.cj, simonetinifit, _martina_bragagnolo_, danielacastells, jaco_tassinari, marcomontemagno, marcobianchioff, eloisostuni, soniadedo_coach, matteoaquaman2, wonderfitnessgym, ver.sago, valentinacresticoach, antonino_capurro_, fabio_camattari, costantinorosy, giuliacgs, lablonde2.0_, eely00, salvociranna_, michele_dentice, luca_succi92, desire_cal]
 
 # IN ATTESA DI VERIFICA - lista fornita dal cliente il 26/08/2026, MA la
 # ricerca online (26/08) non trova NESSUNO di questi handle su Instagram:
