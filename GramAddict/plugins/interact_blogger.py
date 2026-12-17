@@ -21,6 +21,33 @@ logger = logging.getLogger(__name__)
 # grandi, perche' interact_with_user li scarta prima di fare qualsiasi cosa.
 # Qui i limiti di dimensione vengono sospesi per la durata del job e
 # ripristinati subito dopo.
+def _bloggers_liberi(sources, storage, args):
+    """Toglie i blogger visitati da meno di blogger-reinteract-after ore.
+
+    La lista viene troncata a caso (truncate-sources) e solo dopo ogni
+    blogger visitato di recente viene saltato: il 17/12 alle 16:05 Roberto ha
+    estratto 8 blogger su 41, tutti visitati nelle 48 ore prima, e ha chiuso
+    il job senza un commento mentre 33 erano liberi. Se sono tutti bloccati la
+    lista resta com'e': il salto avviene comunque prima di aprire il profilo."""
+    ore = get_value(
+        getattr(args, "blogger_reinteract_after", None) or args.can_reinteract_after,
+        None,
+        0,
+    )
+
+    def libero(nome):
+        visitato, quando = storage.check_user_was_interacted(nome)
+        return not visitato or storage.can_be_reinteract(quando, ore)
+
+    liberi = [s for s in sources if libero(s)]
+    if liberi and len(liberi) < len(sources):
+        logger.info(
+            f"Blogger visitati nelle ultime {ore} ore: {len(sources) - len(liberi)}, "
+            f"li lascio fuori e scelgo fra i {len(liberi)} liberi."
+        )
+    return liberi or sources
+
+
 _SIZE_FIELDS = (
     "min_followers",
     "max_followers",
@@ -208,6 +235,9 @@ class InteractBloggerPostLikers(Plugin):
         comment_only_job = plugin == "blogger" and _as_bool(
             getattr(self.args, "blogger_comment_only", None), default=True
         )
+
+        if plugin == "blogger":
+            sources = _bloggers_liberi(sources, storage, self.args)
 
         for source in sample_sources(sources, self.args.truncate_sources, storage=storage, job_name=plugin):
             (
