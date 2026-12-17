@@ -3,6 +3,7 @@ import os
 import re
 from functools import partial
 from os import path
+from time import monotonic, sleep
 
 from atomicwrites import atomic_write
 from colorama import Fore
@@ -100,7 +101,7 @@ def _resume_search_limit(args) -> int:
     if raw is None:
         return 50
     try:
-        return max(1, int(get_value(str(raw), None, 50)))
+        return max(0, int(get_value(str(raw), None, 50)))
     except Exception:
         return 50
 
@@ -1228,6 +1229,35 @@ def handle_followers(
     )
 
 
+# Attesa massima perche' le righe della lista follower mostrino il nome, e
+# quante volte riprovarci prima di lasciare la sorgente.
+ATTESA_NOMI_S = 15
+MAX_RIPROVE_NOMI = 2
+
+
+def _aspetta_nomi(device, id_nome: str) -> bool:
+    """Aspetta che la lista follower mostri almeno un nome.
+
+    Dopo lo scorrimento veloce iniziale le righe ci sono ma il nome puo' non
+    esserci ancora. Fra il 15 e il 17/12 Roberto ha lasciato cosi' 7 sorgenti
+    su 23 senza aprire un profilo, dopo 2-3 minuti spesi per arrivarci.
+    Legge il dump e non i selettori, che a volte negano righe a schermo."""
+    inizio = monotonic()
+    while True:
+        nodi = device.nodes_from_dump()
+        if any(n["resource_id"] == id_nome and n["text"] for n in nodi):
+            logger.info(
+                f"Righe senza nome: i nomi sono a schermo dopo {monotonic() - inizio:.0f}s, rileggo la lista.",
+                extra={"color": f"{Fore.CYAN}"},
+            )
+            return True
+        if monotonic() - inizio >= ATTESA_NOMI_S:
+            visti = sorted({n["resource_id"].split("/")[-1] for n in nodi if n["resource_id"]})
+            logger.warning(f"Righe senza nome anche dopo {ATTESA_NOMI_S}s. A schermo: {visti[:25]}")
+            return False
+        sleep(2)
+
+
 def iterate_over_followers(
     self,
     device,
@@ -1258,7 +1288,7 @@ def iterate_over_followers(
     # --- Resume + Skip start: avoid always analyzing the same users at top of list ---
     explored = getattr(storage, "explored_segments", None) if not is_myself else None
     resumed_from_anchor = False
-    if explored is not None and _resume_enabled(self.args):
+    if explored is not None and _resume_enabled(self.args) and _resume_search_limit(self.args) > 0:
         try:
             cooldown = _resume_cooldown_days(self.args)
             if explored.should_resume(current_job, target, cooldown):
@@ -1515,6 +1545,7 @@ def iterate_over_followers(
     # per le ore a zero interazioni: il log continua a scorrere, quindi nemmeno
     # il rilevatore di stallo del watchdog se ne accorge.
     recuperi_swipe = 0
+    riprove_nomi = 0
     MAX_RECUPERI_SWIPE = 8
 
     while True:
@@ -1523,6 +1554,7 @@ def iterate_over_followers(
         screen_skipped_followers_count = 0
         screen_fresh_count = 0
         screen_permanent_skips = 0  # unfollowed / blacklisted on this screen
+        righe_senza_nome = 0
         scroll_end_detector.notify_new_page()
         user_list = device.find(
             resourceIdMatches=self.ResourceID.USER_LIST_CONTAINER,
@@ -1575,6 +1607,7 @@ def iterate_over_followers(
                     logger.debug(
                         "Item without username (partial/sticky row), skip it."
                     )
+                    righe_senza_nome += 1
                     continue
 
                 username = user_name_view.get_text(error=False)
@@ -1780,6 +1813,7 @@ def iterate_over_followers(
             logger.info("Scrolled to top, finish.", extra={"color": f"{Fore.GREEN}"})
             return
         elif len(screen_iterated_followers) > 0:
+            riprove_nomi = 0
             load_more_button = device.find(
                 resourceId=self.ResourceID.ROW_LOAD_MORE_BUTTON
             )
@@ -1944,6 +1978,13 @@ def iterate_over_followers(
                 else:
                     logger.info("Need to scroll now", extra={"color": f"{Fore.GREEN}"})
                     list_view.scroll(Direction.DOWN)
+        elif righe_senza_nome and riprove_nomi < MAX_RIPROVE_NOMI:
+            riprove_nomi += 1
+            if not _aspetta_nomi(device, self.ResourceID.FOLLOW_LIST_USERNAME):
+                # Uno scorrimento all'indietro fa ridisegnare le righe.
+                device.find(
+                    resourceId=self.ResourceID.LIST, className=ClassName.LIST_VIEW
+                ).scroll(Direction.UP)
         else:
             logger.info(
                 "No followers were iterated, finish.",

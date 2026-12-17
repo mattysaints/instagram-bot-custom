@@ -439,7 +439,7 @@ class CoreArguments(Plugin):
             {
                 "arg": "--resume-anchor-search-limit",
                 "nargs": None,
-                "help": "max number of scrolls used to look for the saved anchor before falling back to --scroll-skip-start.",
+                "help": "max number of scrolls used to look for the saved anchor before falling back to --scroll-skip-start. 0 = don't look for it.",
                 "metavar": "30-60",
                 "default": "50",
             },

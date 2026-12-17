@@ -43,7 +43,7 @@ shuffle-jobs: false
 truncate-sources: 6-8
 scroll-skip-start: 30-100
 resume-from-last-position: true
-resume-anchor-search-limit: 5              # era 12: ogni scorrimento costa ~20 s e circa 8 ritrovamenti su 10 arrivano entro i primi 5
+resume-anchor-search-limit: 0              # 0 = non cercarlo: fra il 16 e il 17/12 10 ricerche su 12 a vuoto, ~50 s l'una
 resume-cooldown-days: 5
 hot-zone-screens: 2
 hot-zone-jump-flings: 6
