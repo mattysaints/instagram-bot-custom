@@ -337,11 +337,10 @@ def start_bot(**kwargs):
 
             UniversalActions.close_keyboard(device)
         else:
-            # si esce dal while: si atterra dritti su print_full_report, che
-            # e' proprio chi stampa l'orfana con la durata che cresce a ogni
-            # riepilogo. Va scartata anche qui, non solo sui `continue`.
-            _scarta_sessione_incompiuta(sessions, session_state)
-            break
+            # Codice 2, non break: con break il bot usciva con 0, che per
+            # run-dynamic e' una fine regolare, e nessuno lo rilanciava.
+            logger.error("Instagram non si apre: esco, cosi' run-dynamic riavvia l'emulatore.")
+            sys.exit(2)
         try:
             # close_keyboard() above can press BACK; on a slow emulator IG may
             # momentarily fall back to the launcher. Building the views below
@@ -372,13 +371,26 @@ def start_bot(**kwargs):
             if configs.args.username is not None:
                 success = account_view.changeToUsername(configs.args.username)
                 if not success:
+                    # Si riprova, non break: il 17/12 alle 17:36 il tocco
+                    # sulla scheda del profilo e' andato perso, il bot e'
+                    # uscito con 0 e rb.coach e' rimasto fermo tre ore.
                     logger.error(
-                        f"Not able to change to {configs.args.username}, abort!"
+                        f"Not able to change to {configs.args.username}."
                     )
                     save_crash(device)
                     device.back()
                     _scarta_sessione_incompiuta(sessions, session_state)
-                    break
+                    setup_falliti += 1
+                    if setup_falliti >= MAX_SETUP_FALLITI:
+                        _esci_per_setup_irrecuperabile(
+                            device, sessions, session_state, setup_falliti
+                        )
+                    logger.info(
+                        f"Profilo non aperto ({setup_falliti}/{MAX_SETUP_FALLITI}), "
+                        "riprovo tra 30s..."
+                    )
+                    sleep(30)
+                    continue
             account_view.refresh_account()
             (
                 session_state.my_username,
