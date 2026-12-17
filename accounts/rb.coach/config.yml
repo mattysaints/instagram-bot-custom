@@ -129,10 +129,17 @@ action-throttle-pm-min: 999999             # DM OFF su questa config
 # profilo (3 post su 3, 11,5 min per zero commenti): il job blogger li' non
 # potra' mai riuscire. Resta in blogger-followers, dove contano i suoi
 # follower e non i commenti. La lista e' CORTA per il budget: con 11 account
-# e ri-commento a 48h il tetto reale e' ~5-6 commenti/giorno dal job blogger.
+# e ri-commento a 48h il tetto reale era ~5-6 commenti/giorno dal job blogger.
 # Per alzare i commenti servono altri handle verificati con
 # tools/verify-ig-handles.py (mai aggiungerli senza verifica).
-blogger: [malatidipalestraofficial, ricette_ghisa, valentinotozzi, fit.italia, pieronocerino1, giampaolo_fusco_thecoach, emanuelemauti3, paolozottatrainer, ironmanager, informaconfede]
+# 17/12/2026: la lista di 10 si esauriva in una sessione e poi restava ferma
+# 48 ore (0 commenti il 16/12). Tolti i 4 che il job non puo' commentare:
+# giampaolo_fusco_thecoach e valentinotozzi (gia' seguiti),
+# malatidipalestraofficial e ricette_ghisa (scartati come pagine di marchio).
+# Aggiunti 22 coach, PT e nutrizionisti italiani, aperti uno per uno
+# sull'emulatore da rb.coach: pubblici, non seguiti, non presi dal filtro
+# marchi, commenti aperti e almeno un post nell'ultimo mese.
+blogger: [fit.italia, pieronocerino1, emanuelemauti3, paolozottatrainer, ironmanager, informaconfede, davideartusi, sarawendie, nadiaciaramella, i8cardio, pierluigidepascalis, lucaterracchio_personaltrainer, cauaurelio_coach, dott_giacomo_lucchesi, chiappasoda.coaching, albertobellini.coach, dr.andrea.mariani, ema.fitness, ilasaracco, valerio_acri, dr.giacomogiuliano, personal_trainer_francesca, dott.sugar, pasqualegrasso___, evelyn_yvy, elebody_coach, reidel_duran_leon, manu.rigo.nutri]
 
 # Finestra di ri-commento per il SOLO job blogger (ore). Sovrascrive
 # can-reinteract-after, che resta a 168h per tutti gli altri job.
