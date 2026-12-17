@@ -143,3 +143,24 @@ def test_a_fine_finestra_smette_di_togliere(plugin, monkeypatch):
         "me", "unfollow-non-followers",
     )
     assert (fatti, aperti) == (0, [])
+
+
+def test_a_fine_finestra_niente_ripiego_sulla_lista(plugin, monkeypatch):
+    # 17/12 23:53: finestra chiusa, eppure il bot e' passato a scorrere la
+    # lista dei seguiti, che l'orario non lo guarda.
+    plugin.args = SimpleNamespace(
+        skipped_list_limit="5", fling_when_skipped="0", unfollow_via_search="true",
+        working_hours=["22.57-23.52"], time_delta_session=0,
+    )
+    monkeypatch.setattr(plugin, "unfollow_via_search", lambda *a: 0)
+    monkeypatch.setattr(
+        mod.SessionState, "inside_working_hours",
+        staticmethod(lambda wh, delta: (False, timedelta(hours=9))),
+    )
+    aperta = []
+    monkeypatch.setattr(mod.ProfileView, "navigateToFollowing", lambda self: aperta.append(1))
+    plugin.unfollow(
+        None, 25, lambda: None, None,
+        UnfollowRestriction.FOLLOWED_BY_SCRIPT_NON_FOLLOWERS, "me", "unfollow-non-followers",
+    )
+    assert aperta == []

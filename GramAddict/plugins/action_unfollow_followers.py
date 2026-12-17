@@ -234,6 +234,9 @@ class ActionUnfollowFollowers(Plugin):
             )
             if done >= count:
                 return
+            if self._finestra_chiusa():
+                logger.info("Working hours are over: no scroll-based fallback.")
+                return
             # Some budget left -> fall through to scroll-based flow as backup
             logger.info(
                 f"Deep-link unfollow done ({done}/{count}). "
@@ -332,6 +335,13 @@ class ActionUnfollowFollowers(Plugin):
         ordered = [u for u, _ in window + rest]
         return ordered
 
+    def _finestra_chiusa(self) -> bool:
+        """La finestra serale e' l'ultima prima di mezzanotte: sforare vorrebbe
+        dire lavorare di notte o insieme all'altro profilo."""
+        return not SessionState.inside_working_hours(
+            self.args.working_hours, self.args.time_delta_session
+        )[0]
+
     def unfollow_via_search(
         self,
         device,
@@ -372,11 +382,7 @@ class ActionUnfollowFollowers(Plugin):
         for username in candidates:
             if unfollowed >= count:
                 break
-            # La finestra serale e' l'ultima prima di mezzanotte: sforare
-            # vorrebbe dire lavorare di notte o insieme all'altro profilo.
-            if not SessionState.inside_working_hours(
-                self.args.working_hours, self.args.time_delta_session
-            )[0]:
+            if self._finestra_chiusa():
                 logger.info("Working hours are over: stop unfollowing.")
                 break
             if self.session_state.check_limit(
