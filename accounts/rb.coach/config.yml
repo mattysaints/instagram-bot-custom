@@ -139,7 +139,12 @@ action-throttle-pm-min: 999999             # DM OFF su questa config
 # Aggiunti 22 coach, PT e nutrizionisti italiani, aperti uno per uno
 # sull'emulatore da rb.coach: pubblici, non seguiti, non presi dal filtro
 # marchi, commenti aperti e almeno un post nell'ultimo mese.
-blogger: [fit.italia, pieronocerino1, emanuelemauti3, paolozottatrainer, ironmanager, informaconfede, davideartusi, sarawendie, nadiaciaramella, i8cardio, pierluigidepascalis, lucaterracchio_personaltrainer, cauaurelio_coach, dott_giacomo_lucchesi, chiappasoda.coaching, albertobellini.coach, dr.andrea.mariani, ema.fitness, ilasaracco, valerio_acri, dr.giacomogiuliano, personal_trainer_francesca, dott.sugar, pasqualegrasso___, evelyn_yvy, elebody_coach, reidel_duran_leon, manu.rigo.nutri]
+# 18/12: con 28 nomi e 48 ore prima di ricommentare lo stesso profilo, la
+# lista bastava per circa tre sessioni ogni due giorni (alle 13:38 erano
+# tutti bloccati). Aggiunti 30 personal trainer, coach e nutrizionisti
+# italiani presi dallo storico del bot: pubblici, non seguiti da rb.coach,
+# non pagine di marchio. Commenti aperti e post recenti non verificati.
+blogger: [fit.italia, pieronocerino1, emanuelemauti3, paolozottatrainer, ironmanager, informaconfede, davideartusi, sarawendie, nadiaciaramella, i8cardio, pierluigidepascalis, lucaterracchio_personaltrainer, cauaurelio_coach, dott_giacomo_lucchesi, chiappasoda.coaching, albertobellini.coach, dr.andrea.mariani, ema.fitness, ilasaracco, valerio_acri, dr.giacomogiuliano, personal_trainer_francesca, dott.sugar, pasqualegrasso___, evelyn_yvy, elebody_coach, reidel_duran_leon, manu.rigo.nutri, caviofitness_, nutrizionistalauracoluccio, dott.ssavaleriachimienti, franci266, emanuelelimatolacoaching, doctorbesca, sabrina_iacobone_, fede.sportnutrition, giuliasarte, ilciabs_coach, robertoruggiu_fit, dev_vocale_coach, mariadipalo_97, danielabenve, federica.sortino, giuliano_onorati_, enzorusso_pt, dr.stefano.liotta, nutrizionistamattiapieri, lelemrpersonal, andreaabossoni, federicafila, nicolafit92, matteoboldrin_, giadabarca, denisegallo, dott__giuseppearcoleo, jennifercoach_, chiarausai_lanutrizionista, lisa_bazzaro]
 
 # Finestra di ri-commento per il SOLO job blogger (ore). Sovrascrive
 # can-reinteract-after, che resta a 168h per tutti gli altri job.
