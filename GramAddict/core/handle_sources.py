@@ -375,7 +375,11 @@ def handle_blogger(
             can_interact = True
 
     if can_interact:
-        if not nav_to_blogger(device, blogger, session_state.my_username)[0]:
+        # Conta anche qui per la quarantena: un blogger che la ricerca non
+        # trova non risulta mai visitato e tornava a ogni sessione (19/12).
+        nav_ok = nav_to_blogger(device, blogger, session_state.my_username)[0]
+        _record_nav_result(storage, current_job, blogger, ok=nav_ok)
+        if not nav_ok:
             return
         logger.info(
             f"@{blogger}: interact",

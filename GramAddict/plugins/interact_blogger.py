@@ -36,6 +36,10 @@ def _bloggers_liberi(sources, storage, args):
     )
 
     def libero(nome):
+        # Chi e' stato tolto dai seguiti il job lo salta sempre: sceglierlo
+        # toglie il posto a un blogger buono.
+        if storage.was_unfollowed_before(nome):
+            return False
         visitato, quando = storage.check_user_was_interacted(nome)
         return not visitato or storage.can_be_reinteract(quando, ore)
 
