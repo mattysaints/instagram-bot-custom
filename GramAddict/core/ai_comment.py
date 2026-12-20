@@ -163,8 +163,11 @@ def _looks_like_network_down(err_repr: str) -> bool:
 # ---------------------------------------------------------------------------
 import re
 
-# "… more" / "... more" che IG appende alle caption troncate
-_MORE_SUFFIX_RE = re.compile(r"(\s*(…|\.{3})\s*more|\s+more)\s*$", re.IGNORECASE)
+# "… more" / "... more" ("… altro" col telefono in italiano) che IG appende
+# alle caption troncate
+_MORE_SUFFIX_RE = re.compile(
+    r"(\s*(…|\.{3})\s*(more|altro|leggi tutto)|\s+more)\s*$", re.IGNORECASE
+)
 # token che ha la forma di un handle IG (minuscolo, lettere/cifre/punto/underscore)
 _HANDLE_TOKEN_RE = re.compile(r"^@?[a-z0-9._]{3,30}$")
 # parole di almeno 3 lettere, in qualunque alfabeto (emoji, #, cifre esclusi)
@@ -212,14 +215,32 @@ _AD_MARKERS = re.compile(
     r"|\bcodice\s+[A-Z0-9]{3,}\b|\bsconto\b|\bin dm\b|\bdm\b\s*(📩|per|e ti)|\bwhatsapp\b)",
     re.IGNORECASE,
 )
+# Quiz rivolti a chi guarda: la risposta sta nel video, che il modello non vede
+# ("Quale muscolo? Dimmelo nei commenti" -> "Indica il bicipite...", 17/12).
+_QUIZ_RE = re.compile(
+    r"\b(dimmelo|scrivilo|scrivetelo|scrivi|scrivete|indovina|indovinate)\b.{0,30}?\b(commenti|commento|quanti|quante|quale|chi|cosa)\b"
+    r"|\bindovina(te)?\b|\bquiz\b",
+    re.IGNORECASE,
+)
 _LATIN_LETTER_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]")
 _ANY_LETTER_RE = re.compile(r"[^\W\d_]", re.UNICODE)
 # solo i casi AUTOREFERENZIALI: 'ti abbraccio e penso a te' su un post di malattia
 # e' il commento giusto, non va scartato
+# Lo Space vieta "io" e le opinioni, e il modello aggirava con il verbo senza
+# pronome: "Capisco..." apriva un commento su sei di rb.coach (16-20/12).
 _FIRST_PERSON_RE = re.compile(
-    r"\b(io|anche io|io pure|per me|secondo me|mi piace|adoro|amo|il mio|la mia|i miei)\b",
+    r"\b(io|anche io|io pure|per me|secondo me|mi piace|adoro|amo|il mio|la mia|i miei)\b"
+    r"|^\s*(capisco|riconosco|ricordo|apprezzo|condivido|concordo)\b|\bauguro\b",
     re.IGNORECASE,
 )
+# Commenti sul testo invece che su cio' di cui parla: "nella caption", "il tuo
+# quiz", "Manca solo l'ultima parola per chiudere la frase" (16-20/12).
+_META_RE = re.compile(
+    r"\b(caption|didascalia|reel|quiz|ultima parola|parte finale|la frase)\b", re.IGNORECASE
+)
+# Un secondo periodo era quasi sempre un augurio appiccicato: "45 minuti
+# intensi, ottimo ritmo. Buon sviluppo dei glutei."
+_SECOND_SENTENCE_RE = re.compile(r"[.!]\s+[A-ZÀ-Ý]")
 _DEICTIC_OPENER_RE = re.compile(r"^\s*(quel|quella|quei|quelle|quegli)\b", re.IGNORECASE)
 _GENERIC_PLATFORM_RE = re.compile(
     r"^\s*interessante\b.*\b(?:su|in)\s+(?:questa|la)\s+(?:piattaforma|app)\b",
@@ -239,13 +260,14 @@ _FILLER_RE = re.compile(r"\s+davvero\b", re.IGNORECASE)
 # chiusura TRA un commento e l'altro, e nel banco di prova "continua cosi'" e'
 # uscito 10 volte su 34. La varieta' la creiamo qui, appendendo all'hint una
 # micro-istruzione diversa a ogni chiamata.
+# Tolte il 20/12, dopo 106 commenti pubblicati: "inizia con un verbo" dava
+# frasi senza soggetto ("Sente la ritenzione...", "Gusta il profumo..."),
+# "chiudi con un augurio" code come "Buon riposo dopo l'allenamento", "una
+# battuta bonaria" "Se la tua ignoranza aprisse una hamburgheria...".
 _VARIATIONS = (
     "",  # nessuna indicazione extra: lascia respirare il modello
     "",
-    "Per questo commento: inizia con un verbo all'indicativo (non un imperativo, non un consiglio), nessun augurio in chiusura.",
     "Per questo commento: una sola frase naturale di 6-9 parole, nessun augurio.",
-    "Per questo commento: chiudi con un augurio breve e specifico al tema della caption (mai 'continua cosi'', mai 'forza', mai 'complimenti').",
-    "Per questo commento: tono leggero, una battuta bonaria sul dettaglio della caption, senza punti esclamativi e senza consigli.",
     "Per questo commento: inizia con un aggettivo o con un numero presente nella caption; chiudi senza augurio e senza 'quel/quella'.",
 )
 
@@ -276,6 +298,11 @@ def polish_comment(comment: str) -> str:
     return " ".join(text.split()).strip()
 
 
+def caption_is_cut(caption: Optional[str]) -> bool:
+    """True se IG mostra solo l'anteprima della caption ("… more" in coda)."""
+    return bool(_MORE_SUFFIX_RE.search(" ".join((caption or "").split())))
+
+
 def clean_caption(caption: Optional[str], target_username: Optional[str] = None) -> str:
     """Toglie il rumore che IG appiccica alla caption prima di darla al modello.
 
@@ -289,7 +316,14 @@ def clean_caption(caption: Optional[str], target_username: Optional[str] = None)
       parola italiana non li ha mai, quindi zero falsi positivi.
     """
     text = " ".join((caption or "").split())
-    text = _MORE_SUFFIX_RE.sub("", text).strip()
+    cut = _MORE_SUFFIX_RE.search(text)
+    if cut:
+        # Il bot legge solo l'anteprima (mai oltre ~100 caratteri) e l'ultima
+        # parola e' quasi sempre mozzata: il modello commentava il taglio
+        # ("Manca solo l'ultima parola..."). Via la parola, e i puntini dicono
+        # che il testo continua.
+        text = re.sub(r"\s+[^\W\d_]+$", "", text[: cut.start()].rstrip())
+        text = f"{text}…" if text else text
     parts = text.split(" ", 1)
     if len(parts) == 2:
         head, rest = parts
@@ -323,6 +357,8 @@ def caption_skip_reason(
         return "tema adult/escort"
     if _AD_MARKERS.search(text):
         return "post pubblicitario (vendita/sconto/DM)"
+    if _QUIZ_RE.search(text):
+        return "quiz da risolvere guardando il video"
     letters = _ANY_LETTER_RE.findall(text)
     if letters and len(_LATIN_LETTER_RE.findall(text)) < len(letters) * 0.6:
         return "alfabeto non latino"
@@ -366,6 +402,31 @@ def _looks_english(text: str) -> bool:
     return en >= 2 and en > it
 
 
+# parole inglesi frequenti nelle bio ma assenti da _EN_STOPWORDS
+# ("Owner @macrofactorapp", "I Trained Arms Every Day")
+_EN_BIO_WORDS = {"i", "my", "by", "every", "owner", "from"}
+_ITALY_RE = re.compile(r"🇮🇹|\bital(?:y|ia|ian|iano|iana|iani|iane)\b", re.IGNORECASE)
+
+
+def resolve_language(language: Optional[str], bio: Optional[str] = None) -> str:
+    """Con "auto" la lingua la decide la bio di chi ha pubblicato, non la caption.
+
+    Lo Space sceglieva dalla caption, e i creator italiani che scrivono in
+    inglese ricevevano commenti in inglese ("Everyone understood the
+    assignment", ver.sago, 18/12). Le bio degli italiani sono spesso in
+    inglese anche loro, ma hanno quasi sempre la bandiera o "Italy/Italian":
+    inglese solo se la bio e' inglese e non ha nessun segno dell'Italia."""
+    lang = (language or "Italian").strip()
+    if lang.lower() != "auto":
+        return lang
+    if not bio or _ITALY_RE.search(bio):
+        return "Italian"
+    words = [w.lower() for w in _ALPHA_TOKEN_RE.findall(bio)]
+    en = sum(w in _EN_STOPWORDS or w in _EN_BIO_WORDS for w in words)
+    it = sum(w in _IT_STOPWORDS for w in words)
+    return "English" if en >= 1 and it == 0 else "Italian"
+
+
 def _shares_long_run(comment: str, caption: str, run: int = 4) -> bool:
     """True se commento e caption condividono ``run`` parole consecutive: e' il
     modello che ricopia la caption invece di reagirci ("zero rimpianti")."""
@@ -379,12 +440,20 @@ def _shares_long_run(comment: str, caption: str, run: int = 4) -> bool:
     return any(tuple(a[i : i + run]) in grams for i in range(len(a) - run + 1))
 
 
+def banned_words(hint: Optional[str]) -> list:
+    """Le parole dell'elenco "Vietati: a, b; c." dell'hint. Il modello le usava
+    lo stesso ("la tua costanza e' evidente"): le fa rispettare il validatore."""
+    m = re.search(r"Vietati:\s*(.*?)(?:\.\s|\.?$)", hint or "")
+    return [w.strip() for w in re.split(r"[,;]", m.group(1)) if w.strip()] if m else []
+
+
 def comment_is_acceptable(
     comment: Optional[str],
     author_name: Optional[str] = None,
     min_words: int = _COMMENT_MIN_WORDS,
     caption: Optional[str] = None,
     language: str = "Italian",
+    banned: Optional[list] = None,
 ) -> tuple:
     """Controlli sull'output che il guardrail dello Space non fa.
 
@@ -427,6 +496,13 @@ def comment_is_acceptable(
         return False, "commento generico sulla piattaforma"
     if _FIRST_PERSON_RE.search(text):
         return False, "prima persona"
+    if _META_RE.search(text):
+        return False, "parla della caption, non del contenuto"
+    if _SECOND_SENTENCE_RE.search(text):
+        return False, "due frasi"
+    for w in banned or ():
+        if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", text, re.IGNORECASE):
+            return False, f"parola vietata dall'hint ('{w}')"
     if _VISUAL_INFERENCE_RE.search(text):
         return False, "inferenza visiva ('sembra', 'si vede'...)"
     if caption and _shares_long_run(text, caption):
@@ -544,6 +620,7 @@ def generate_comment(
     caption: str,
     target_username: Optional[str],
     media_type: str,
+    bio: Optional[str] = None,
 ) -> Optional[str]:
     """Genera un commento AI. Ritorna None per fallback al file txt.
 
@@ -567,34 +644,42 @@ def generate_comment(
     space_key = _get_space_key(args)
     global _last_rejection
     _last_rejection = None
-    hint = build_hint_for_call(getattr(args, "ai_comments_prompt_hint", None) or None)
-    language = getattr(args, "ai_comments_language", None) or "Italian"
+    base_hint = getattr(args, "ai_comments_prompt_hint", None) or None
+    language = resolve_language(getattr(args, "ai_comments_language", None), bio)
+    author_name = getattr(args, "ai_comments_author_name", None) or None
+    banned = banned_words(base_hint)
 
     caption = clean_caption(caption, target_username)
     payload = {
         "caption": caption,
         "media_type": str(media_type or "photo").lower(),
         "target_username": target_username,
-        "hint": hint,
         "language": language,
     }
 
-    comment = _call_space(space_url, space_key, payload)
-    if comment is None:
-        return None
-    comment = polish_comment(comment)
     # Controlli che il guardrail dello Space non fa: frammenti, prima persona,
     # inferenze visive, copia della caption, commenti rivolti a chi scrive.
-    # Scartare = il chiamante SALTA il commento (vedi last_rejection_reason).
-    author_name = getattr(args, "ai_comments_author_name", None) or None
-    ok, why = comment_is_acceptable(
-        comment, author_name, caption=caption, language=language
-    )
-    if not ok:
+    # Uno scartato si richiede una volta, con un'altra variazione: con i
+    # controlli del 20/12 sarebbe stato scartato un commento su quattro.
+    # Scartato due volte = il chiamante SALTA il commento.
+    for tentativo in range(2):
+        payload["hint"] = build_hint_for_call(base_hint)
+        comment = _call_space(space_url, space_key, payload)
+        if comment is None:
+            return None
+        comment = polish_comment(comment)
+        ok, why = comment_is_acceptable(
+            comment, author_name, caption=caption, language=language, banned=banned
+        )
+        if ok:
+            _last_rejection = None
+            return comment
         _last_rejection = why
-        logger.warning(f"[ai-comment] output scartato ({why}): {comment!r}")
-        return None
-    return comment
+        logger.warning(
+            f"[ai-comment] output scartato ({why}): {comment!r}"
+            + (", ne chiedo un altro." if tentativo == 0 else "")
+        )
+    return None
 
 
 def min_caption_words(args) -> int:

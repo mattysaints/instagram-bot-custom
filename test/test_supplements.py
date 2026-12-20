@@ -278,7 +278,7 @@ def test_lettura_caption_dal_selettore_e_dal_dump(monkeypatch):
         }
     )
     caption, label = _leggi_caption_post(dev, "gino_ifbb")
-    assert caption == "Pre-workout @yamamoto_italia 🔥"
+    assert caption == "Pre-workout @yamamoto_italia 🔥…"  # tagliata: finisce coi puntini
     assert label == "Partnership retribuita con Yamamoto"
     # il selettore nega, l'albero completo no
     dev = _DeviceFinto(

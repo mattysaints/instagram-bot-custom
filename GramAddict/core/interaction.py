@@ -382,6 +382,7 @@ def interact_with_user(
                             media_type,
                             target_username=username,
                             profile_filter=profile_filter,
+                            bio=getattr(profile_data, "biography", None),
                         )
                         if comment_done is True:
                             number_of_commented += 1
@@ -812,6 +813,51 @@ def _leggi_caption_post(
     return caption, " ".join((label or "").split())
 
 
+def _espandi_caption(device: DeviceFacade, caption_view, cap_text: str) -> str:
+    """Caption intera del post aperto, quando IG ne mostra solo l'anteprima.
+
+    Con l'anteprima (mai oltre ~100 caratteri) il commento rispondeva
+    all'attacco del post e non al suo senso: il 20/12, sotto un post che
+    smonta un mito, il bot confermava il mito. Un tocco sulla fine della
+    caption la apre sul posto (provato sull'emulatore: da 104 a 709
+    caratteri). Se il tocco finisce su un hashtag o una menzione e porta
+    altrove, si torna indietro e si tiene l'anteprima.
+    """
+    if not ai_comment.caption_is_cut(cap_text):
+        return cap_text
+    try:
+        caption_view.click(Location.BOTTOMRIGHT)
+        dopo = device.find(resourceId=ResourceID.ROW_FEED_COMMENT_TEXTVIEW_LAYOUT)
+        if not dopo.exists():
+            logger.debug("[ai-comment] il tocco sulla caption ha cambiato pagina: torno indietro.")
+            device.back()
+            return cap_text
+        intera = dopo.get_text(error=False) or ""
+        return intera if len(intera) > len(cap_text) else cap_text
+    except Exception as e:
+        logger.debug(f"[ai-comment] caption non espansa: {e}")
+        return cap_text
+
+
+def _caption_per_commento(
+    device: DeviceFacade, caption_view, target_username: Optional[str]
+) -> Tuple[str, str]:
+    """(anteprima, caption intera) del post aperto, gia' pulite: l'anteprima
+    per decidere se commentare, la caption intera per scrivere il commento.
+
+    Due pulizie in cascata: ai_comment.clean_caption toglie l'handle del
+    poster (anche nei collab) e il "… more"; _clean_caption toglie anche le
+    @menzioni e le varianti "altro"/"leggi tutto" del telefono in italiano.
+    """
+    anteprima = caption_view.get_text(error=False) or ""
+    intera = _espandi_caption(device, caption_view, anteprima)
+
+    def pulisci(testo):
+        return _clean_caption(ai_comment.clean_caption(testo, target_username))
+
+    return pulisci(anteprima), pulisci(intera)
+
+
 def _post_promuove_integratori(
     device: DeviceFacade, profile_filter, target_username: Optional[str]
 ) -> Optional[str]:
@@ -955,6 +1001,7 @@ def _comment(
     media_type: MediaType,
     target_username: Optional[str] = None,
     profile_filter=None,
+    bio: Optional[str] = None,
 ) -> Optional[bool]:
     if profile_filter is not None and not profile_filter.can_comment_user(target_username):
         logger.info(f"@{target_username}: commento escluso dalla protezione pre-bot.")
@@ -1014,20 +1061,15 @@ def _comment(
                 # Tutto try/except: se la caption non c'e' (post senza
                 # didascalia, o resourceId cambiato in nuove versioni IG),
                 # resta stringa vuota e il gate qui sotto salta il commento.
-                post_caption = ""
+                post_caption = caption_preview = ""
                 if ai_comment.is_enabled(args):
                     try:
                         caption_view = device.find(
                             resourceId=ResourceID.ROW_FEED_COMMENT_TEXTVIEW_LAYOUT,
                         )
                         if caption_view.exists():
-                            cap_text = caption_view.get_text(error=False) or ""
-                            # Due pulizie in cascata: ai_comment.clean_caption toglie
-                            # l'handle del poster (anche nei collab) e il "… more";
-                            # _clean_caption toglie anche le @menzioni e le varianti
-                            # "altro"/"leggi tutto" del telefono in italiano.
-                            post_caption = _clean_caption(
-                                ai_comment.clean_caption(cap_text, target_username)
+                            caption_preview, post_caption = _caption_per_commento(
+                                device, caption_view, target_username
                             )
                             if post_caption:
                                 logger.info(
@@ -1045,8 +1087,12 @@ def _comment(
                     # anch'esso gergo fitness generico. Meglio il solo like.
                     min_words = ai_comment.min_caption_words(args)
                     conditions = getattr(profile_filter, "conditions", None) or {}
+                    # Sull'anteprima, come prima della caption intera: in coda i
+                    # coach mettono quasi sempre "link in bio", "scrivimi in DM",
+                    # "scrivi nei commenti cosa ne pensi", e i filtri pubblicita'
+                    # e quiz avrebbero scartato quasi tutto.
                     skip_reason = ai_comment.caption_skip_reason(
-                        post_caption, min_words,
+                        caption_preview, min_words,
                         require_caption_text=bool(conditions.get("require_comment_caption_text", False)),
                     )
                     if skip_reason and not getattr(args, "ai_comments_allow_no_caption", False):
@@ -1087,6 +1133,7 @@ def _comment(
                             caption=post_caption,
                             target_username=target_username,
                             media_type=getattr(media_type, "name", str(media_type)),
+                            bio=bio,
                         )
                         comment = _ripulisci_commento(comment)
                         if comment:

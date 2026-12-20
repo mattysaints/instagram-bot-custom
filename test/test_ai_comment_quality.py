@@ -17,10 +17,26 @@ from GramAddict.core.ai_comment import (
 # --- clean_caption -----------------------------------------------------------
 def test_toglie_il_more_di_instagram():
     assert clean_caption("Quasi avevo dimenticato l'emozione del 2 tempi 💥🚀… more") == (
-        "Quasi avevo dimenticato l'emozione del 2 tempi 💥🚀"
+        "Quasi avevo dimenticato l'emozione del 2 tempi 💥🚀…"
     )
     assert clean_caption("Installing some new good habits... ✨... more") == (
-        "Installing some new good habits... ✨"
+        "Installing some new good habits... ✨…"
+    )
+
+
+def test_caption_tagliata_perde_la_parola_mozzata_e_finisce_coi_puntini():
+    # 18-20/12: il bot legge solo l'anteprima (mai oltre 98 caratteri) e il
+    # modello commentava il taglio: "Manca solo l'ultima parola per chiudere
+    # la frase", "Quando il 'for' e' piu' corto..." (da "forza" mozzato).
+    assert clean_caption(
+        "La mia filosofia lavorativa con voi, che mi affidate ogni giorno il vostro te… more"
+    ) == "La mia filosofia lavorativa con voi, che mi affidate ogni giorno il vostro…"
+    assert clean_caption("Un percorso che non si basa sul controllo, né sulla for… altro") == (
+        "Un percorso che non si basa sul controllo, né sulla…"
+    )
+    # chiamata due volte (interaction e generate_comment): il risultato non cambia
+    assert clean_caption(clean_caption("Allenamento glutei in quaranta min… more")) == (
+        "Allenamento glutei in quaranta…"
     )
 
 
@@ -30,7 +46,7 @@ def test_toglie_handle_del_poster_anche_se_diverso_dal_target():
         "gastronomiadaluciano_udine Carote, pomodoro, zucchine", target_username="altro"
     ) == "Carote, pomodoro, zucchine"
     assert clean_caption("tkd.drago.jesolo Taekwondo Drago Jesolo ❤️… more") == (
-        "Taekwondo Drago Jesolo ❤️"
+        "Taekwondo Drago Jesolo ❤️…"
     )
     assert clean_caption("@marco.rossi_pt Nuovo blocco") == "Nuovo blocco"
 
@@ -252,3 +268,147 @@ def test_hint_per_chiamata_ha_la_variazione():
     h = build_hint_for_call("BASE")
     assert h.startswith("BASE")
     assert any(h == "BASE" or h == f"BASE {v}" for v in _VARIATIONS)
+
+
+# --- difetti dei commenti pubblicati il 16-20/12 -----------------------------
+def test_scarta_i_commenti_sulla_caption_invece_che_sul_contenuto():
+    for c in [
+        "Manca solo l'ultima parola per chiudere la frase, ma il resto è già chiaro.",
+        "Manca la parte finale, ma il tentativo di sintesi fa già la differenza.",
+        "Riconosco l’entusiasmo del tuo “Daddy” nella caption.",
+        "Indica il bicipite come risposta al tuo quiz.",
+        "Interessante aprire il reel con un racconto personale.",
+    ]:
+        assert not comment_is_acceptable(c)[0], c
+
+
+def test_scarta_l_attacco_in_prima_persona_senza_pronome():
+    # "Capisco" apriva un commento su sei di rb.coach
+    for c in [
+        "Capisco la paura di ingrossare le gambe.",
+        "Riconosco quel punto sugli errori comuni dei trainer.",
+        "Apprezzo l'idea della lat machine a un braccio.",
+        "Ricordo l’atmosfera elettrica di BCN 2026.",
+        "Allenamento serio, auguro risultati veri a chi lo segue.",
+    ]:
+        assert not comment_is_acceptable(c)[0], c
+
+
+def test_scarta_il_secondo_periodo_attaccato():
+    for c in [
+        "45 minuti intensi, ottimo ritmo. Buon sviluppo dei glutei.",
+        "Portare a casa la soddisfazione di aver concluso tutto. Buon riposo dopo l'allenamento.",
+    ]:
+        assert not comment_is_acceptable(c)[0], c
+
+
+def test_scarta_le_parole_vietate_dall_hint():
+    from GramAddict.core.ai_comment import banned_words
+    hint = "Tono diretto. Vietati: ragazzi, amici; costanza, percorso; top, continua così. Frase completa."
+    vietate = banned_words(hint)
+    assert vietate == ["ragazzi", "amici", "costanza", "percorso", "top", "continua così"]
+    assert not comment_is_acceptable("Dal 2021 la tua costanza è evidente nella rincorsa.", banned=vietate)[0]
+    assert not comment_is_acceptable("Il muscolo più grande è messo alla prova, resistenza al top.", banned=vietate)[0]
+    assert comment_is_acceptable("La stoppa si chiude in fretta nelle prime serie.", banned=vietate)[0]
+    assert banned_words(None) == [] and banned_words("senza elenco") == []
+
+
+def test_tiene_i_commenti_buoni():
+    for c in [
+        "Lo yogurt greco rende la torta leggera.",
+        "Le pause insegnano più di qualsiasi serie.",
+        "Condividere il palco con il proprio figlio è un’emozione unica.",
+        "No, i giorni no sono parte del vero lavoro.",
+    ]:
+        assert comment_is_acceptable(c)[0], c
+
+
+def test_niente_variazioni_che_chiedono_auguri_o_battute():
+    # da "chiudi con un augurio" uscivano code come "Buon riposo dopo
+    # l'allenamento"; da "una battuta bonaria" "Se la tua ignoranza aprisse
+    # una hamburgheria..."
+    from GramAddict.core.ai_comment import _VARIATIONS
+    assert not any("chiudi con un augurio" in v or "battuta" in v for v in _VARIATIONS)
+
+
+def _args(**kw):
+    from types import SimpleNamespace
+    base = dict(ai_comments_enabled=True, ai_comments_space_url="http://x",
+                ai_comments_prompt_hint="Vietati: costanza. Fine.", ai_comments_author_name="Roberto",
+                ai_comments_language="Italian")
+    base.update(kw)
+    return SimpleNamespace(**base)
+
+
+def test_se_il_primo_commento_viene_scartato_ne_chiede_un_altro(monkeypatch):
+    from GramAddict.core import ai_comment
+    risposte = iter(["Capisco la tua costanza in sala.", "Lo yogurt greco rende la torta leggera."])
+    chiamate = []
+    monkeypatch.setattr(ai_comment, "_call_space", lambda *a: chiamate.append(a) or next(risposte))
+    assert ai_comment.generate_comment(_args(), "Torta fit allo yogurt greco e cacao", "x", "photo") == (
+        "Lo yogurt greco rende la torta leggera."
+    )
+    assert len(chiamate) == 2
+
+
+def test_non_insiste_oltre_il_secondo_tentativo_ne_dopo_uno_skip(monkeypatch):
+    from GramAddict.core import ai_comment
+    chiamate = []
+    monkeypatch.setattr(ai_comment, "_call_space", lambda *a: chiamate.append(a) or "Capisco tutto.")
+    assert ai_comment.generate_comment(_args(), "Torta fit allo yogurt greco e cacao", "x", "photo") is None
+    assert len(chiamate) == 2 and ai_comment.last_rejection_reason()
+    chiamate.clear()
+    monkeypatch.setattr(ai_comment, "_call_space", lambda *a: chiamate.append(a) or None)
+    assert ai_comment.generate_comment(_args(), "Torta fit allo yogurt greco e cacao", "x", "photo") is None
+    assert len(chiamate) == 1
+
+
+# --- lingua con ai-comments-language: auto ------------------------------------
+def test_auto_sceglie_la_lingua_dalla_bio_non_dalla_caption():
+    # 16-20/12 Roberto rispondeva in inglese a creator italiani con la caption
+    # in inglese: "Everyone understood the assignment" (ver.sago), "Whenever
+    # you want" (luca.tarantino03). Le bio vengono dallo storico del bot.
+    from GramAddict.core.ai_comment import resolve_language
+    italiani = [
+        "Natural Athlete IFBB PRO 🇮🇹 & architect\n@esncom @teveo",
+        "📩 lucatarantino2021@gmail.com\n@luke.fx9",
+        "10 YEARS EXPERIENCE\n@gornation ATHLETE 🟰 SCAR10 for -10%\nItalian Champion 2025🏆",
+        "Sport, food, emozioni e viaggi (non solo mentali)\nAllenati con me @bloomwell.world",
+        "",
+        None,
+    ]
+    for bio in italiani:
+        assert resolve_language("auto", bio) == "Italian", bio
+    stranieri = [
+        "Science-Based Bodybuilding\n▫️ Owner @macrofactorapp \n▫️ I Trained Arms Every Day ⤵️",
+        "The Original Lymphatic Drainage Pilates\n200,000+ women transformed",
+    ]
+    for bio in stranieri:
+        assert resolve_language("auto", bio) == "English", bio
+    # una lingua fissa nel config resta quella
+    assert resolve_language("Italian", stranieri[0]) == "Italian"
+
+
+def test_allo_space_va_la_lingua_decisa_dalla_bio(monkeypatch):
+    from GramAddict.core import ai_comment
+    inviati = []
+    monkeypatch.setattr(ai_comment, "_call_space", lambda u, k, p: inviati.append(dict(p)) or "Il sodio in peak week va gestito con calma.")
+    ai_comment.generate_comment(
+        _args(ai_comments_language="auto"), "Everyone understood the assignment today", "ver.sago", "reel",
+        bio="Natural Athlete IFBB PRO 🇮🇹 & architect",
+    )
+    assert inviati[0]["language"] == "Italian"
+
+
+def test_salta_le_caption_quiz_che_si_risolvono_solo_guardando_il_video():
+    # 17/12 "Quale muscolo? Dimmelo nei commenti" -> "Indica il bicipite come
+    # risposta al tuo quiz"; in prova il 20/12 lo stesso post ha avuto "Il
+    # muscolo che cerchi e' il tricipite".
+    for c in [
+        "Quale muscolo? Dimmelo nei commenti 💪🏻",
+        "Indovina quanti chili ho chiuso oggi",
+        "Scrivi nei commenti quale esercizio preferisci",
+    ]:
+        assert caption_skip_reason(c) == "quiz da risolvere guardando il video", c
+    assert caption_skip_reason("Ti alleni ma le gambe restano gonfie e pesanti?") is None
+
