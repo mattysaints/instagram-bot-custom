@@ -427,19 +427,21 @@ def test_salta_le_caption_quiz_che_si_risolvono_solo_guardando_il_video():
 
 
 
-def test_gli_hashtag_non_arrivano_al_modello_se_la_caption_ha_parole_sue(monkeypatch):
+def test_al_modello_non_arriva_il_blocco_di_hashtag_in_coda(monkeypatch):
     # danielabenve, 21/12: post "Sarai sempre casa" su Messina, commento "Una
     # granita fresca e' il perfetto rimando al mare" preso dagli hashtag.
+    # calisteriklugli, 21/12: togliendo anche gli hashtag in testa restava
+    # "Segui per altre ricette" e il commento parlava di ricette sotto delle
+    # flessioni. Si toglie solo il blocco in coda.
     from GramAddict.core import ai_comment
     inviati = []
     monkeypatch.setattr(ai_comment, "_call_space", lambda u, k, p: inviati.append(p["caption"]) or "Il sodio in peak week va gestito con calma.")
     casi = {
         "Sarai sempre casa. 🏠♥️ • • • • • #messina #sicilia #granita #briochecoltuppo": "Sarai sempre casa. 🏠♥️",
         "Oggi gambe pesanti, si parte.\n#gym": "Oggi gambe pesanti, si parte.",
-        "Prima parte del post. #a1 #love#family Seconda parte": "Prima parte del post. Seconda parte",
-        # dentro la frase l'hashtag e' una parola: via solo il cancelletto
-        "Il mio #workout di oggi è durissimo": "Il mio workout di oggi è durissimo",
-        "Siamo il team #1 in Italia": "Siamo il team #1 in Italia",
+        "#archer #pushup #johnny Segui per altre ricette #fitness #calisthenics": "#archer #pushup #johnny Segui per altre ricette",
+        "Il mio #workout di oggi è durissimo": "Il mio #workout di oggi è durissimo",
+        "Siamo il team #1": "Siamo il team #1",
         # senza abbastanza parole proprie gli hashtag sono l'unico contesto
         "Bellissimo #tramonto #arezzo #domeniche": "Bellissimo #tramonto #arezzo #domeniche",
         "#Ottobrata #arezzo #domeniche #Italia": "#Ottobrata #arezzo #domeniche #Italia",
@@ -448,3 +450,12 @@ def test_gli_hashtag_non_arrivano_al_modello_se_la_caption_ha_parole_sue(monkeyp
         inviati.clear()
         ai_comment.generate_comment(_args(), caption, "tizio", "photo")
         assert inviati[0] == atteso
+
+
+def test_scarta_i_commenti_con_i_puntini():
+    # lisa_bazzaro, 21/12: caption di 1352 caratteri tagliata dallo Space a 800,
+    # il modello ha copiato il pezzo mozzato.
+    from GramAddict.core.ai_comment import comment_is_acceptable
+    for c in ["Passare da 20 kg×6 a 20 kg×… mostra la crescita.", "Tre ingredienti e una base croccante..."]:
+        ok, why = comment_is_acceptable(c)
+        assert not ok and why == "contiene dei puntini (testo mozzato)", (c, why)
