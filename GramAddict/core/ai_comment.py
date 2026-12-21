@@ -219,7 +219,8 @@ _AD_MARKERS = re.compile(
 # ("Quale muscolo? Dimmelo nei commenti" -> "Indica il bicipite...", 17/12).
 _QUIZ_RE = re.compile(
     r"\b(dimmelo|scrivilo|scrivetelo|scrivi|scrivete|indovina|indovinate)\b.{0,30}?\b(commenti|commento|quanti|quante|quale|chi|cosa)\b"
-    r"|\bindovina(te)?\b|\bquiz\b",
+    r"|\bindovina(te)?\b|\bquiz\b"
+    r"|\bhow many (did|can|do) you\b|\bcan you (guess|spot|tell)\b|\bguess (which|what|how|the)\b",
     re.IGNORECASE,
 )
 _LATIN_LETTER_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ]")
@@ -389,6 +390,9 @@ _EN_STOPWORDS = {"the", "is", "are", "and", "with", "for", "you", "your", "this"
 _IT_STOPWORDS = {"il", "la", "che", "con", "per", "una", "un", "del", "della", "non", "sempre", "anche", "quel", "quella", "ti", "tuo", "tua"}
 
 
+# parole che in una caption dicono "italiano" e in inglese non esistono
+_IT_CAPTION_WORDS = {"di", "e", "è", "mi", "sono", "ho", "ma", "come", "più", "oggi", "ogni", "ne", "lo", "gli", "le", "questo", "questa", "quanto", "sei", "siamo", "nel", "nella", "dei", "delle", "alla", "al"}
+
 _ALPHA_TOKEN_RE = re.compile(r"[A-Za-zÀ-ÿ']+")
 
 
@@ -408,14 +412,18 @@ _EN_BIO_WORDS = {"i", "my", "by", "every", "owner", "from"}
 _ITALY_RE = re.compile(r"🇮🇹|\bital(?:y|ia|ian|iano|iana|iani|iane)\b", re.IGNORECASE)
 
 
-def resolve_language(language: Optional[str], bio: Optional[str] = None) -> str:
+def resolve_language(
+    language: Optional[str], bio: Optional[str] = None, caption: Optional[str] = None
+) -> str:
     """Con "auto" la lingua la decide la bio di chi ha pubblicato, non la caption.
 
     Lo Space sceglieva dalla caption, e i creator italiani che scrivono in
     inglese ricevevano commenti in inglese ("Everyone understood the
     assignment", ver.sago, 18/12). Le bio degli italiani sono spesso in
     inglese anche loro, ma hanno quasi sempre la bandiera o "Italy/Italian":
-    inglese solo se la bio e' inglese e non ha nessun segno dell'Italia."""
+    inglese solo se la bio e' inglese e non ha nessun segno dell'Italia.
+    E nemmeno allora se la caption e' in italiano: cottoaldente (bio inglese,
+    caption "Oggi mi sono laureato in nutrizione") riceveva l'inglese, 20/12."""
     lang = (language or "Italian").strip()
     if lang.lower() != "auto":
         return lang
@@ -424,7 +432,12 @@ def resolve_language(language: Optional[str], bio: Optional[str] = None) -> str:
     words = [w.lower() for w in _ALPHA_TOKEN_RE.findall(bio)]
     en = sum(w in _EN_STOPWORDS or w in _EN_BIO_WORDS for w in words)
     it = sum(w in _IT_STOPWORDS for w in words)
-    return "English" if en >= 1 and it == 0 else "Italian"
+    if en < 1 or it > 0:
+        return "Italian"
+    cap = [w.lower() for w in _ALPHA_TOKEN_RE.findall(caption or "")]
+    cap_it = sum(w in _IT_STOPWORDS or w in _IT_CAPTION_WORDS for w in cap)
+    cap_en = sum(w in _EN_STOPWORDS for w in cap)
+    return "Italian" if cap_it >= 2 and cap_it > cap_en else "English"
 
 
 def _shares_long_run(comment: str, caption: str, run: int = 4) -> bool:
@@ -645,7 +658,7 @@ def generate_comment(
     global _last_rejection
     _last_rejection = None
     base_hint = getattr(args, "ai_comments_prompt_hint", None) or None
-    language = resolve_language(getattr(args, "ai_comments_language", None), bio)
+    language = resolve_language(getattr(args, "ai_comments_language", None), bio, caption)
     author_name = getattr(args, "ai_comments_author_name", None) or None
     banned = banned_words(base_hint)
 

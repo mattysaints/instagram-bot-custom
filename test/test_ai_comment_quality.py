@@ -389,6 +389,16 @@ def test_auto_sceglie_la_lingua_dalla_bio_non_dalla_caption():
     assert resolve_language("Italian", stranieri[0]) == "Italian"
 
 
+def test_auto_bio_inglese_ma_caption_italiana_resta_italiano():
+    # cottoaldente, 20/12: bio in inglese, caption "Oggi mi sono laureato in
+    # nutrizione..." e il commento usciva in inglese.
+    from GramAddict.core.ai_comment import resolve_language
+    bio = "Science-Based Bodybuilding\n▫️ Owner @macrofactorapp \n▫️ I Trained Arms Every Day ⤵️"
+    caption = 'Oggi mi sono laureato in nutrizione. Ogni giorno mi scrivete: "è sano?", "quanto ne mangio?"'
+    assert resolve_language("auto", bio, caption) == "Italian"
+    assert resolve_language("auto", bio, "Testing your fitness knowledge, how many did you get right?") == "English"
+
+
 def test_allo_space_va_la_lingua_decisa_dalla_bio(monkeypatch):
     from GramAddict.core import ai_comment
     inviati = []
@@ -408,6 +418,9 @@ def test_salta_le_caption_quiz_che_si_risolvono_solo_guardando_il_video():
         "Quale muscolo? Dimmelo nei commenti 💪🏻",
         "Indovina quanti chili ho chiuso oggi",
         "Scrivi nei commenti quale esercizio preferisci",
+        # jeffnippard 20/12 -> "Eight correct answers out of ten shows solid grasp."
+        "Testing your fitness knowledge. How many did you get right out of 10?",
+        "Can you guess which one is the real squat?",
     ]:
         assert caption_skip_reason(c) == "quiz da risolvere guardando il video", c
     assert caption_skip_reason("Ti alleni ma le gambe restano gonfie e pesanti?") is None
