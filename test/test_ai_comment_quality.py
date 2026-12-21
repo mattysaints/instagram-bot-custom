@@ -425,3 +425,26 @@ def test_salta_le_caption_quiz_che_si_risolvono_solo_guardando_il_video():
         assert caption_skip_reason(c) == "quiz da risolvere guardando il video", c
     assert caption_skip_reason("Ti alleni ma le gambe restano gonfie e pesanti?") is None
 
+
+
+def test_gli_hashtag_non_arrivano_al_modello_se_la_caption_ha_parole_sue(monkeypatch):
+    # danielabenve, 21/12: post "Sarai sempre casa" su Messina, commento "Una
+    # granita fresca e' il perfetto rimando al mare" preso dagli hashtag.
+    from GramAddict.core import ai_comment
+    inviati = []
+    monkeypatch.setattr(ai_comment, "_call_space", lambda u, k, p: inviati.append(p["caption"]) or "Il sodio in peak week va gestito con calma.")
+    casi = {
+        "Sarai sempre casa. 🏠♥️ • • • • • #messina #sicilia #granita #briochecoltuppo": "Sarai sempre casa. 🏠♥️",
+        "Oggi gambe pesanti, si parte.\n#gym": "Oggi gambe pesanti, si parte.",
+        "Prima parte del post. #a1 #love#family Seconda parte": "Prima parte del post. Seconda parte",
+        # dentro la frase l'hashtag e' una parola: via solo il cancelletto
+        "Il mio #workout di oggi è durissimo": "Il mio workout di oggi è durissimo",
+        "Siamo il team #1 in Italia": "Siamo il team #1 in Italia",
+        # senza abbastanza parole proprie gli hashtag sono l'unico contesto
+        "Bellissimo #tramonto #arezzo #domeniche": "Bellissimo #tramonto #arezzo #domeniche",
+        "#Ottobrata #arezzo #domeniche #Italia": "#Ottobrata #arezzo #domeniche #Italia",
+    }
+    for caption, atteso in casi.items():
+        inviati.clear()
+        ai_comment.generate_comment(_args(), caption, "tizio", "photo")
+        assert inviati[0] == atteso

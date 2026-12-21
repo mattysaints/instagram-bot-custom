@@ -338,6 +338,21 @@ def clean_caption(caption: Optional[str], target_username: Optional[str] = None)
     return text
 
 
+_TAG = r"#(?=\w*[^\W\d_])\w+"  # "#1" non e' un hashtag
+_TAG_BLOCK_RE = re.compile(rf"[\s•·]*(?:(?:{_TAG}[\s•·,|]*){{2,}}|{_TAG}\W*$)")
+
+
+def _senza_hashtag(caption: str) -> str:
+    """Caption da mandare al modello, senza i blocchi di hashtag.
+
+    Sotto "Sarai sempre casa" il commento parlava della granita, che stava solo
+    negli hashtag (danielabenve, 21/12). Un hashtag da solo dentro la frase e'
+    una parola: perde il cancelletto e resta. Se senza hashtag non restano
+    almeno 3 parole la caption torna com'era: sono l'unico contesto."""
+    text = re.sub(rf"(?={_TAG})#", "", _TAG_BLOCK_RE.sub(" ", caption)).strip()
+    return text if len(_WORD_RE.findall(text)) >= 3 else caption
+
+
 def caption_skip_reason(
     caption: Optional[str], min_words: int = 3, require_caption_text: bool = False
 ) -> Optional[str]:
@@ -662,7 +677,7 @@ def generate_comment(
     author_name = getattr(args, "ai_comments_author_name", None) or None
     banned = banned_words(base_hint)
 
-    caption = clean_caption(caption, target_username)
+    caption = _senza_hashtag(clean_caption(caption, target_username))
     payload = {
         "caption": caption,
         "media_type": str(media_type or "photo").lower(),
