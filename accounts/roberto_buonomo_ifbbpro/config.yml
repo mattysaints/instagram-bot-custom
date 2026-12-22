@@ -41,7 +41,7 @@ total-crashes-limit: 3
 count-app-crashes: false
 shuffle-jobs: false
 truncate-sources: 6-8
-scroll-skip-start: 30-100
+scroll-skip-start: 10-40                    # da 30-100: oltre i ~12 scroll la lista dei follower restava senza nomi 4 volte su 10 (17-21/12), sotto gli 8 una su 10
 resume-from-last-position: true
 resume-anchor-search-limit: 0              # 0 = non cercarlo: fra il 16 e il 17/12 10 ricerche su 12 a vuoto, ~50 s l'una
 resume-cooldown-days: 5
@@ -155,7 +155,10 @@ action-throttle-pm-min: 999999             # DM OFF
 # (ramondinopro, urs_kalecinski, terrence_ruffin). Al loro posto 16 atleti e
 # coach italiani presi dallo storico del bot: pubblici, non seguiti, non
 # pagine di marchio. Commenti aperti e post recenti non ancora verificati.
-blogger: [jeffnippard, cottoaldente, ilmasseo, larosa_sw, traininpink, umbertomiletto_workout, selenegenisella, silvia.fascians, lisalborghetti, luca.tarantino03, serefitfun, scarxlus_, _andrew.ace, lorenzobianca01, calisteriklugli, chiara.savage_, giulio.sicari, __pietromonti__, claires.cj, simonetinifit, _martina_bragagnolo_, danielacastells, jaco_tassinari, marcomontemagno, marcobianchioff, eloisostuni, soniadedo_coach, matteoaquaman2, wonderfitnessgym, ver.sago, valentinacresticoach, antonino_capurro_, fabio_camattari, costantinorosy, giuliacgs, lablonde2.0_, eely00, salvociranna_, michele_dentice, luca_succi92, desire_cal]
+# 22/12: tolti lisalborghetti, _andrew.ace, selenegenisella e matteoaquaman2:
+# la ricerca di Instagram non li trova e, finiti gli altri, il bot sprecava la
+# sessione a cercarli.
+blogger: [jeffnippard, cottoaldente, ilmasseo, larosa_sw, traininpink, umbertomiletto_workout, silvia.fascians, luca.tarantino03, serefitfun, scarxlus_, lorenzobianca01, calisteriklugli, chiara.savage_, giulio.sicari, __pietromonti__, claires.cj, simonetinifit, _martina_bragagnolo_, danielacastells, jaco_tassinari, marcomontemagno, marcobianchioff, eloisostuni, soniadedo_coach, wonderfitnessgym, ver.sago, valentinacresticoach, antonino_capurro_, fabio_camattari, costantinorosy, giuliacgs, lablonde2.0_, eely00, salvociranna_, michele_dentice, luca_succi92, desire_cal]
 
 # IN ATTESA DI VERIFICA - lista fornita dal cliente il 26/08/2026, MA la
 # ricerca online (26/08) non trova NESSUNO di questi handle su Instagram:
