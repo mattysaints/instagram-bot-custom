@@ -579,11 +579,18 @@ LIMITE_MEMORIA_EMULATORE_MB = 4000
 # la misura: senza, un valore storto farebbe uscire il bot a ogni avvio.
 ETA_MINIMA_EMULATORE_MIN = 120
 PAUSA_PER_RIACCENDERE_S = 20 * 60
+# La memoria da sola non basta: il 22/12, a 3961 MB dopo 21 ore, un profilo
+# costava 30 s invece di 15. Nella pausa della notte (di giorno le pause non
+# arrivano a 2 ore) si riaccende comunque, e verso la fine: riacceso la sera,
+# al mattino e' gia' a 3,8 GB. Due ore prima della sessione, cosi' nessuno dei
+# due emulatori parte mentre l'altro bot lavora.
+PAUSA_NOTTURNA_S = 4 * 3600
+ANTICIPO_RIACCENSIONE_S = 2 * 3600
 
 
-def emulatore_da_rinfrescare(serial) -> bool:
-    """True se l'emulatore di questo serial e' gonfio di memoria da tempo e
-    conviene riaccenderlo. Il processo si trova dalla
+def emulatore_da_rinfrescare(serial, limite_mb=LIMITE_MEMORIA_EMULATORE_MB) -> bool:
+    """True se l'emulatore di questo serial e' acceso da tempo, occupa piu' di
+    limite_mb e conviene riaccenderlo. Il processo si trova dalla
     porta della console (5556 per emulator-5556), perche' la riga di comando
     cambia a seconda di chi lo ha acceso. Se non si riesce a misurare: False."""
     m = re.fullmatch(r"emulator-(\d+)", serial or "")
@@ -603,7 +610,7 @@ def emulatore_da_rinfrescare(serial) -> bool:
     except Exception:
         return False
     logger.debug(f"Emulatore {serial}: {memoria_mb} MB di memoria, acceso da {eta_min} min.")
-    return memoria_mb > LIMITE_MEMORIA_EMULATORE_MB and eta_min >= ETA_MINIMA_EMULATORE_MIN
+    return memoria_mb > limite_mb and eta_min >= ETA_MINIMA_EMULATORE_MIN
 
 
 def assicura_atx_agent(device) -> bool:
@@ -1058,7 +1065,17 @@ def wait_for_next_session(time_left, session_state, sessions, device):
         )
         sys.exit(2)
     try:
-        sleep(time_left.total_seconds())
+        attesa = time_left.total_seconds()
+        if attesa >= PAUSA_NOTTURNA_S:
+            sleep(attesa - ANTICIPO_RIACCENSIONE_S)
+            attesa = ANTICIPO_RIACCENSIONE_S
+            if emulatore_da_rinfrescare(device.device_id, limite_mb=0):
+                logger.info(
+                    "Riaccensione notturna dell'emulatore: esco, cosi' "
+                    "run-dynamic lo riaccende prima della prossima sessione."
+                )
+                sys.exit(2)
+        sleep(attesa)
     except KeyboardInterrupt:
         stop_bot(device, sessions, session_state, was_sleeping=True)
 

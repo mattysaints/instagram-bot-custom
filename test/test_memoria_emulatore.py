@@ -62,3 +62,25 @@ def test_si_riaccende_all_inizio_della_pausa_e_non_prima_di_lavorare(monkeypatch
     else:
         aspetta()
         assert dormite == [minuti * 60]
+
+
+@pytest.mark.parametrize("acceso_da_tempo", [True, False])
+def test_nella_pausa_notturna_si_riaccende_due_ore_prima_di_lavorare(monkeypatch, acceso_da_tempo):
+    # 22/12: a 3961 MB, sotto il limite, l'emulatore era gia' lento il doppio.
+    dormite = []
+    monkeypatch.setattr(utils, "args", SimpleNamespace(kill_atx_agent=False), raising=False)
+    monkeypatch.setattr(utils, "sleep", dormite.append)
+    _powershell_risponde(monkeypatch, "3500 600" if acceso_da_tempo else "3500 60")
+    device = SimpleNamespace(device_id="emulator-5556")
+    aspetta = lambda: utils.wait_for_next_session(timedelta(hours=9), None, [], device)
+    if acceso_da_tempo:
+        with pytest.raises(SystemExit) as uscita:
+            aspetta()
+        assert uscita.value.code == 2 and dormite == [7 * 3600]
+    else:
+        aspetta()
+        assert dormite == [7 * 3600, 2 * 3600]
+
+
+def test_senza_blogger_liberi_non_si_apre_nessuno():
+    assert list(utils.sample_sources([], "6-8", job_name="blogger")) == []
