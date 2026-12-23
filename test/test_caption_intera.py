@@ -124,5 +124,22 @@ def test_lo_sconto_in_inglese_in_fondo_alla_caption_si_vede():
     intera = "Training is going really well lately. My Fundamentals Program is 50% off this week"
     assert _motivo_per_non_commentare(anteprima, intera, 3, True)
     assert _motivo_per_non_commentare(anteprima, "Training is going really well lately", 3, True) is None
+    # 23/12, rb.coach: "Il codice JEN10 richiama subito l'energia del brand"
+    for coda in ("In partnership with clothing", "Cod. JEN10", "#ad #exceedyourself", "#adv"):
+        assert _motivo_per_non_commentare("Work on yourself, your body", f"Work on yourself, your body. {coda}", 3, True), coda
+    assert _motivo_per_non_commentare("Una giornata sui monti", "Una giornata sui monti con mio padre #adventure", 3, True) is None
     # la coda italiana dei coach resta commentabile
     assert _motivo_per_non_commentare("Tre esercizi per l'anca", "Tre esercizi per l'anca. Link in bio", 3, True) is None
+
+
+def test_un_commento_che_parla_di_sconti_non_esce():
+    from GramAddict.core.interaction import _ripulisci_commento
+
+    for c in (
+        "Il codice sconto 10% è un incentivo utile.",
+        "Il codice JEN10 richiama subito l'energia del brand.",
+        "The 50% discount on the Fundamentals Program is a solid hook for new lifters.",
+    ):
+        assert _ripulisci_commento(c) == "", c
+    buono = "Il circuito a 360° mette alla prova ogni fibra."
+    assert _ripulisci_commento(buono) == buono

@@ -861,13 +861,13 @@ def _caption_per_commento(
 def _motivo_per_non_commentare(
     anteprima: str, intera: str, min_words: int, require_caption_text: bool
 ) -> Optional[str]:
-    """I filtri guardano l'anteprima; solo gli sconti in inglese si cercano
-    anche nel resto, perche' il modello ci scrive sopra il commento."""
+    """I filtri guardano l'anteprima; solo gli sconti in inglese e le
+    pubblicita' dichiarate si cercano anche nel resto, perche' il modello ci scrive sopra il commento."""
     motivo = ai_comment.caption_skip_reason(
         anteprima, min_words, require_caption_text=require_caption_text
     )
-    if not motivo and ai_comment.SCONTI_INGLESE_RE.search(intera or ""):
-        return "post pubblicitario (sconto in inglese)"
+    if not motivo and ai_comment.PROMO_OVUNQUE_RE.search(intera or ""):
+        return "post pubblicitario (sconto o pubblicita' dichiarata)"
     return motivo
 
 
@@ -923,6 +923,8 @@ _PAROLE_PROMOZIONALI = re.compile(
     r"consulenz\w*|consultation|"
     r"fit\s*lab|"
     r"prezz\w*|price|pricing|"
+    # 23/12: "Il codice sconto 10% e' un incentivo utile", sconto in fondo alla caption
+    r"codic[ei]|scont[oi]|discount\w*|coupon|"
     r"link\s+in\s+bio|"
     r"scrivimi|contattami|scrivetemi|"
     r"iscriviti|sign\s+up"

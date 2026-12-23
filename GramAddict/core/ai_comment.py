@@ -217,14 +217,17 @@ _AD_MARKERS = re.compile(
     r"|\benroll\b|\bfree trial\b|\bdm me\b)",
     re.IGNORECASE,
 )
-# Sconti in inglese: si cercano in tutta la caption, non solo nell'anteprima.
+# Sconti in inglese e pubblicita' dichiarate: si cercano in tutta la caption, non solo nell'anteprima.
 # Sotto a jeffnippard lo sconto era in fondo, e Roberto ha commentato "The 50%
 # discount on the Fundamentals Program is a solid hook" (23/12). "discount" e
 # "sale" da soli no: in italiano sono il supermercato e il sale da cucina.
-SCONTI_INGLESE_RE = re.compile(
+# "In partnership with [...] Cod. JEN10 #ad" ha avuto "Il codice JEN10 richiama
+# subito l'energia del brand" (rb.coach, 23/12).
+PROMO_OVUNQUE_RE = re.compile(
     r"\d+\s?% (off|discount)\b|\bhalf (off|price)\b|\bdiscount(s|ed| codes?)\b"
     r"|\b(black friday|cyber monday|flash|holiday|christmas|new year|summer|winter) sale\b"
-    r"|\bon sale\b|\buse (my |the )?code\b",
+    r"|\bon sale\b|\buse (my |the )?code\b"
+    r"|\bcod\.\s*\w{3,}|\b(in|paid) partnership\b|#(ad|adv|advertising|sponsored)\b",
     re.IGNORECASE,
 )
 # Quiz rivolti a chi guarda: la risposta sta nel video, che il modello non vede
@@ -384,7 +387,7 @@ def caption_skip_reason(
     text = caption or ""
     if _ADULT_MARKERS.search(text):
         return "tema adult/escort"
-    if _AD_MARKERS.search(text) or SCONTI_INGLESE_RE.search(text):
+    if _AD_MARKERS.search(text) or PROMO_OVUNQUE_RE.search(text):
         return "post pubblicitario (vendita/sconto/DM)"
     if _QUIZ_RE.search(text):
         return "quiz da risolvere guardando il video"
