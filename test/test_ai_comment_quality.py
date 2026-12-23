@@ -130,6 +130,24 @@ def test_post_pubblicitari_si_saltano():
     assert caption_is_usable("Nuovi orari da lunedì: apertura alle 6 e chiusura alle 23, vi aspettiamo in Corso Buenos Aires")
 
 
+def test_post_pubblicitari_in_inglese_si_saltano():
+    # 23/12: "The 50% discount on the Fundamentals Program is a solid hook"
+    for c in [
+        "If you're looking for a plan, my Fundamentals Program is 50% off this week",
+        "Get a 30% discount on all my programs until Sunday",
+        "All programs are discounted for the holidays",
+        "Our Black Friday sale ends tonight, don't miss it",
+        "Use code ARMS at checkout and start training today",
+        "New program is live, link in my bio",
+        "DM me to start your coaching journey",
+    ]:
+        assert caption_skip_reason(c) == "post pubblicitario (vendita/sconto/DM)", c
+    # il discount e' un supermercato e il sale sta in cucina
+    assert caption_is_usable("La spesa proteica al discount con 30 euro a settimana")
+    assert caption_is_usable("Un pizzico di sale rosa prima di allenarsi cambia il pump")
+    assert caption_is_usable("I trained my arms every day for 30 days and measured my gains")
+
+
 def test_temi_adult_si_saltano():
     assert caption_skip_reason("Sempre disponibile 🔥💋H24🔥 #uominibelli") == "tema adult/escort"
     assert caption_skip_reason("Link in bio, onlyfans aperto") == "tema adult/escort"

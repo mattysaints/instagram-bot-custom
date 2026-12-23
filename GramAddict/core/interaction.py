@@ -858,6 +858,19 @@ def _caption_per_commento(
     return pulisci(anteprima), pulisci(intera)
 
 
+def _motivo_per_non_commentare(
+    anteprima: str, intera: str, min_words: int, require_caption_text: bool
+) -> Optional[str]:
+    """I filtri guardano l'anteprima; solo gli sconti in inglese si cercano
+    anche nel resto, perche' il modello ci scrive sopra il commento."""
+    motivo = ai_comment.caption_skip_reason(
+        anteprima, min_words, require_caption_text=require_caption_text
+    )
+    if not motivo and ai_comment.SCONTI_INGLESE_RE.search(intera or ""):
+        return "post pubblicitario (sconto in inglese)"
+    return motivo
+
+
 def _post_promuove_integratori(
     device: DeviceFacade, profile_filter, target_username: Optional[str]
 ) -> Optional[str]:
@@ -1091,9 +1104,9 @@ def _comment(
                     # coach mettono quasi sempre "link in bio", "scrivimi in DM",
                     # "scrivi nei commenti cosa ne pensi", e i filtri pubblicita'
                     # e quiz avrebbero scartato quasi tutto.
-                    skip_reason = ai_comment.caption_skip_reason(
-                        caption_preview, min_words,
-                        require_caption_text=bool(conditions.get("require_comment_caption_text", False)),
+                    skip_reason = _motivo_per_non_commentare(
+                        caption_preview, post_caption, min_words,
+                        bool(conditions.get("require_comment_caption_text", False)),
                     )
                     if skip_reason and not getattr(args, "ai_comments_allow_no_caption", False):
                         logger.info(

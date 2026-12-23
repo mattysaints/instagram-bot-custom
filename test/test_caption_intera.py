@@ -115,3 +115,14 @@ def test_si_decide_sull_anteprima_e_si_commenta_sulla_caption_intera():
     assert completa.startswith("Tre esercizi") and completa.endswith("Link in bio")
     assert caption_skip_reason(anteprima, 3) is None
     assert caption_skip_reason(completa, 3) is not None  # per questo si guarda l'anteprima
+
+
+def test_lo_sconto_in_inglese_in_fondo_alla_caption_si_vede():
+    from GramAddict.core.interaction import _motivo_per_non_commentare
+
+    anteprima = "Training is going really well lately and I think the biggest part…"
+    intera = "Training is going really well lately. My Fundamentals Program is 50% off this week"
+    assert _motivo_per_non_commentare(anteprima, intera, 3, True)
+    assert _motivo_per_non_commentare(anteprima, "Training is going really well lately", 3, True) is None
+    # la coda italiana dei coach resta commentabile
+    assert _motivo_per_non_commentare("Tre esercizi per l'anca", "Tre esercizi per l'anca. Link in bio", 3, True) is None

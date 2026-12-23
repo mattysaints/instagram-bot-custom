@@ -212,7 +212,19 @@ _AD_MARKERS = re.compile(
     r"(\b(scrivimi|scrivetemi|contattami|prenota|iscriviti|iscrizioni aperte|"
     r"link in bio|codice sconto|coupon|promo|shop|acquista|ordina ora|"
     r"posti disponibili|ultimi \d+ posti|swipe up)\b"
-    r"|\bcodice\s+[A-Z0-9]{3,}\b|\bsconto\b|\bin dm\b|\bdm\b\s*(📩|per|e ti)|\bwhatsapp\b)",
+    r"|\bcodice\s+[A-Z0-9]{3,}\b|\bsconto\b|\bin dm\b|\bdm\b\s*(📩|per|e ti)|\bwhatsapp\b"
+    r"|\blink (in (my|our|the) bio|below)\b|\bsign up\b|\bjoin (now|today)\b"
+    r"|\benroll\b|\bfree trial\b|\bdm me\b)",
+    re.IGNORECASE,
+)
+# Sconti in inglese: si cercano in tutta la caption, non solo nell'anteprima.
+# Sotto a jeffnippard lo sconto era in fondo, e Roberto ha commentato "The 50%
+# discount on the Fundamentals Program is a solid hook" (23/12). "discount" e
+# "sale" da soli no: in italiano sono il supermercato e il sale da cucina.
+SCONTI_INGLESE_RE = re.compile(
+    r"\d+\s?% (off|discount)\b|\bhalf (off|price)\b|\bdiscount(s|ed| codes?)\b"
+    r"|\b(black friday|cyber monday|flash|holiday|christmas|new year|summer|winter) sale\b"
+    r"|\bon sale\b|\buse (my |the )?code\b",
     re.IGNORECASE,
 )
 # Quiz rivolti a chi guarda: la risposta sta nel video, che il modello non vede
@@ -372,7 +384,7 @@ def caption_skip_reason(
     text = caption or ""
     if _ADULT_MARKERS.search(text):
         return "tema adult/escort"
-    if _AD_MARKERS.search(text):
+    if _AD_MARKERS.search(text) or SCONTI_INGLESE_RE.search(text):
         return "post pubblicitario (vendita/sconto/DM)"
     if _QUIZ_RE.search(text):
         return "quiz da risolvere guardando il video"
