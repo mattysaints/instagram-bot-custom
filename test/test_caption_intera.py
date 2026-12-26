@@ -128,6 +128,14 @@ def test_lo_sconto_in_inglese_in_fondo_alla_caption_si_vede():
     for coda in ("In partnership with clothing", "Cod. JEN10", "#ad #exceedyourself", "#adv"):
         assert _motivo_per_non_commentare("Work on yourself, your body", f"Work on yourself, your body. {coda}", 3, True), coda
     assert _motivo_per_non_commentare("Una giornata sui monti", "Una giornata sui monti con mio padre #adventure", 3, True) is None
+    # 25/12, rb.coach: "Contesto il tuo invito, aspetto la puntata"
+    for coda in (
+        "Commenta CONTESTO e ti mando la puntata completa", "Commenta con la parola “BANANA” qui sotto e riceverai",
+        "scrivi “INFO” nei commenti", "Comment COMMUNITY and I’ll DM you", "COMMENTA GUIDA E TI MANDO IL PDF",
+    ):
+        assert _motivo_per_non_commentare("Tre esercizi per l'anca", f"Tre esercizi per l'anca. {coda}", 3, True), coda
+    for coda in ("Commenta qui sotto cosa ne pensi", "Dimmelo nei commenti", "COMMENTA E DIMMI LA TUA"):
+        assert _motivo_per_non_commentare("Tre esercizi per l'anca", f"Tre esercizi per l'anca. {coda}", 3, True) is None, coda
     # la coda italiana dei coach resta commentabile
     assert _motivo_per_non_commentare("Tre esercizi per l'anca", "Tre esercizi per l'anca. Link in bio", 3, True) is None
 
@@ -143,3 +151,12 @@ def test_un_commento_che_parla_di_sconti_non_esce():
         assert _ripulisci_commento(c) == "", c
     buono = "Il circuito a 360° mette alla prova ogni fibra."
     assert _ripulisci_commento(buono) == buono
+
+
+def test_un_commento_volgare_non_esce():
+    from GramAddict.core.interaction import _ripulisci_commento
+
+    for c in ("Circuito handstandocazz richiede vero controllo del core.", "Che stronzata di esercizio"):
+        assert _ripulisci_commento(c) == "", c
+    for c in ("Ragazze, che energia nel circuito.", "La puttanesca col tonno regge bene i macro."):
+        assert _ripulisci_commento(c) == c

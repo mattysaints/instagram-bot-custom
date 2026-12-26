@@ -108,8 +108,9 @@ def test_utente_inesistente_riconosciuto(plugin, monkeypatch):
 
 @pytest.mark.parametrize("esito, giorni, candidato", [
     ("error", 3, True), ("not_found", 3, False), ("not_found", 31, True),
+    ("follows_back", 3, False), ("follows_back", 31, True),
 ])
-def test_utente_inesistente_si_ricontrolla_dopo_un_mese(plugin, esito, giorni, candidato):
+def test_chi_non_esiste_o_ricambia_si_ricontrolla_dopo_un_mese(plugin, esito, giorni, candidato):
     quando = datetime.now() - timedelta(days=giorni)
     storage = SimpleNamespace(
         interacted_users={"anna": {}},

@@ -276,14 +276,16 @@ class ActionUnfollowFollowers(Plugin):
         """
         delay_days = get_value(self.args.unfollow_delay, None, 0)
         # Throttle re-checks: if we already probed a user in the last
-        # RECHECK_DAYS days and decided NOT to unfollow them (because they
-        # follow us back, or the UI check failed), skip them this session.
+        # RECHECK_DAYS days and the UI check failed, skip them this session.
         # Abbassato da 5 a 2: con 5gg e backlog di ~100 utenti si svuotava
         # la coda in 1 sessione e poi rimaneva a 0 candidati per 5 giorni.
         RECHECK_DAYS = 2
         # "User not found": cancellato, rinominato o ci ha bloccati. Riaprirlo
         # ogni 2 giorni costa ~25 secondi l'uno e non cambia niente.
-        RECHECK_DAYS_NOT_FOUND = 30
+        # Lo stesso per chi ricambia: i candidati partono dai piu' vecchi, e ogni
+        # 2 giorni si ricontrollavano gli stessi (23/12: 19 su 22 per Roberto)
+        # senza mai arrivare agli altri.
+        RECHECK_DAYS_STABILI = 30
         eligible_statuses = {
             FollowingStatus.FOLLOWED,
             FollowingStatus.REQUESTED,
@@ -312,7 +314,8 @@ class ActionUnfollowFollowers(Plugin):
                 continue
             # Skip users we already probed recently and decided to keep
             last_check, esito = storage.get_last_unfollow_check(username)
-            attesa = RECHECK_DAYS_NOT_FOUND if esito == "not_found" else RECHECK_DAYS
+            stabile = esito in ("not_found", "follows_back")
+            attesa = RECHECK_DAYS_STABILI if stabile else RECHECK_DAYS
             if last_check is not None and (
                 datetime.now() - last_check
             ).days < attesa:
@@ -322,7 +325,7 @@ class ActionUnfollowFollowers(Plugin):
         logger.info(
             f"🔍 unfollow candidates: {len(candidates)} OK | "
             f"skip_status={skipped_status} skip_delay={skipped_delay} "
-            f"skip_recheck={skipped_recheck}(RECHECK={RECHECK_DAYS}d) "
+            f"skip_recheck={skipped_recheck}(RECHECK={RECHECK_DAYS}/{RECHECK_DAYS_STABILI}d) "
             f"skip_whitelist={skipped_whitelist}"
         )
         # Oldest interactions first - those are the safer ones to drop.

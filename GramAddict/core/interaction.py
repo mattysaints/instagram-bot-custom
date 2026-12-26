@@ -931,10 +931,18 @@ _PAROLE_PROMOZIONALI = re.compile(
     r")\b"
 )
 
+# 23/12: "Circuito handstandocazz richiede vero controllo del core" (Roberto),
+# parola presa dalla caption. Le radici italiane si cercano anche dentro le parole.
+_VOLGARE_RE = re.compile(
+    r"(?i)cazz|stronz|coglion|vaffan|puttan(?!esc)|minchi|\bmerd|\bfott[ueio]|\bincul"
+    r"|\b(culo|fica|figa|troi[ae]|porco dio|dio cane|porca madonna)\b"
+    r"|fuck|\b(bull)?shit|\bbitch|\basshole|\bpussy\b|\bcunt"
+)
+
 
 def _ripulisci_commento(testo: str) -> str:
     """Ultimo controllo sul commento prima di scriverlo. Se contiene la
-    menzione di un altro account, o suona come una pubblicita', lo si scarta e
+    menzione di un altro account, una volgarita', o suona come una pubblicita', lo si scarta e
     basta: ripulirlo lascerebbe una frase monca ("...la costanza del percorso
     con"), che e' peggio del commento di riserva. Chi chiama, davanti a una
     stringa vuota, usa comments_list.txt.
@@ -954,6 +962,9 @@ def _ripulisci_commento(testo: str) -> str:
             f"[ai-comment] scartato, suona promozionale (parola "
             f"'{trovata.group(0)}'): '{t}'. Uso il commento di riserva."
         )
+        return ""
+    if _VOLGARE_RE.search(t):
+        logger.info(f"[ai-comment] scartato, volgare: '{t}'. Uso il commento di riserva.")
         return ""
     return t
 

@@ -223,11 +223,16 @@ _AD_MARKERS = re.compile(
 # "sale" da soli no: in italiano sono il supermercato e il sale da cucina.
 # "In partnership with [...] Cod. JEN10 #ad" ha avuto "Il codice JEN10 richiama
 # subito l'energia del brand" (rb.coach, 23/12).
+# "Commenta CONTESTO e ti mando la puntata" ha avuto "Contesto il tuo invito"
+# (rb.coach, 25/12): sotto questi post serve la parola, una frase e' fuori posto.
 PROMO_OVUNQUE_RE = re.compile(
     r"\d+\s?% (off|discount)\b|\bhalf (off|price)\b|\bdiscount(s|ed| codes?)\b"
     r"|\b(black friday|cyber monday|flash|holiday|christmas|new year|summer|winter) sale\b"
     r"|\bon sale\b|\buse (my |the )?code\b"
-    r"|\bcod\.\s*\w{3,}|\b(in|paid) partnership\b|#(ad|adv|advertising|sponsored)\b",
+    r"|\bcod\.\s*\w{3,}|\b(in|paid) partnership\b|#(ad|adv|advertising|sponsored)\b"
+    r"|\b(commenta|scrivi|comment)\s+((con|with|la parola|the word|qui|sotto)\s+)*[\"“”«'‘]\s*\w"
+    r"|\b(?-i:[Cc]ommenta|[Ss]crivi|[Cc]omment)\s+((con|with|la parola|the word|qui|sotto)\s+)*(?-i:[A-ZÀ-Þ]{3,})\b"
+    r"|\bcommenta\b.{0,40}\b(ti (mando|invio|scrivo)|ricev(i|erai|ere))\b",
     re.IGNORECASE,
 )
 # Quiz rivolti a chi guarda: la risposta sta nel video, che il modello non vede
